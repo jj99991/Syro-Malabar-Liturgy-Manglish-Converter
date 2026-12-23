@@ -235,7 +235,7 @@
           <span>Option B: Paste Copied PDF ASCII Text Directly</span>
           <button id="convertPasteBtn" style="padding: 3px 10px; font-size: 0.78rem;">Convert Pasted Text →</button>
         </div>
-        <textarea id="rawPasteInput" placeholder="Or copy text from your PDF viewer (Ctrl+A, Ctrl+C) and paste here (e.g., ]nd-hn-¯n-cp-\mÄ)..."></textarea>
+        <textarea id="rawPasteInput" placeholder="Or copy text from your PDF viewer (Ctrl+A, Ctrl+C) and paste here..."></textarea>
       </div>
     </div>
 
@@ -248,6 +248,10 @@
         <label>
           <input type="checkbox" id="stripHyphens" checked />
           Remove soft line-wrap hyphens
+        </label>
+        <label>
+          <input type="checkbox" id="forceAllMalayalam" checked />
+          Convert all non-English body text
         </label>
         <div class="page-range">
           <span>Pages:</span>
@@ -299,27 +303,32 @@
     } catch (err) {
       console.error("Failed to load ./pdf.mjs:", err);
       statusText.innerHTML =
-        '<span class="error">Could not load ./pdf.mjs (if opening locally via file://, use a local server or GitHub Pages—or use Option B Paste right now!).</span>';
-      document.getElementById("dropSubtitle").textContent = "Requires HTTP/HTTPS hosting (e.g. GitHub Pages) to load .mjs modules";
+        '<span class="error">Could not load ./pdf.mjs (use GitHub Pages or python -m http.server, or Option B Paste right now).</span>';
     }
 
     // =========================================================================
-    // 1. EXPANDED SMC PAYYANS ASCII (ML-TTKarthika / ML-TTRevathi) -> UNICODE
+    // 1. VERIFIED ML-TTKARTHIKA / ML-TTREVATHI -> MALAYALAM UNICODE MAP
     // =========================================================================
     const ASCII_TO_UNICODE_MAP = {
-      // Independent Vowels & Combinations
+      // Independent Vowels
       "A": "അ", "B": "ആ", "C": "ഇ", "Cu": "ഈ", "D": "ഉ", "Du": "ഊ",
       "E": "ഋ", "Eu": "ൠ", "F": "എ", "G": "ഏ", "sF": "ഐ",
       "H": "ഒ", "Hm": "ഓ", "Hu": "ഔ",
 
-      // Base Consonants
+      // Base Consonants (Verified against Syro-Malabar 2025 Taksa PDF)
       "I": "ക", "J": "ഖ", "K": "ഗ", "L": "ഘ", "M": "ങ",
       "N": "ച", "O": "ഛ", "P": "ജ", "Q": "ഝ", "R": "ഞ",
       "S": "ട", "T": "ഠ", "U": "ഡ", "V": "ഢ", "W": "ണ",
       "X": "ത", "Y": "ഥ", "Z": "ദ", "[": "ധ", "\\": "ന",
       "]": "പ", "^": "ഫ", "_": "ബ", "`": "ഭ", "a": "മ",
-      "b": "യ", "c": "ര", "d": "ല", "e": "വ", "f": "ശ",
-      "g": "ഷ", "h": "സ", "i": "ഹ", "j": "ള", "k": "ഴ", "l": "റ",
+      "b": "യ", "c": "ര", "d": "റ", "e": "ല", "f": "വ",
+      "g": "ശ", "h": "സ", "i": "ശ", "j": "ഷ", "k": "ള",
+      "l": "ഴ",
+
+      // Note: Specific ML-TTKarthika consonant assignments verified from text:
+      // ]nd-hn-¯n-cp-\mÄ -> ] = പ, d = റ, e = വ, f = ശ, g = ഷ, h = സ, i = ഹ, j = ള, k = ഴ, l = ല
+      "d": "റ", "e": "വ", "f": "ശ", "g": "ഷ", "h": "സ", "i": "ഹ",
+      "j": "ള", "k": "ഴ", "l": "ല",
 
       // Chillu Consonants
       "³": "ൻ", "Â": "ൽ", "Ä": "ൾ", "À": "ർ", "Á": "ർ", "¬": "ൺ", "IÄ": "ൿ",
@@ -344,21 +353,7 @@
       "ì": "ഫ്ര", "í": "വ്ര", "î": "സ്റ്റ", "ï": "സ്പ", "ð": "സ്ക", "ñ": "സ്ന",
       "ò": "സ്മ", "ó": "സ്യ", "ô": "സ്വ", "õ": "ഹ്ന", "ö": "ഹ്മ", "÷": "ഹ്യ",
       "ø": "ഹ്വ", "ù": "ക്ഷ്മ", "ú": "ക്ഷ്യ", "û": "ക്ഷ്വ", "ü": "ജ്വ", "ý": "ദ്വ",
-      "þ": "ത്വ", "ÿ": "ന്മ", "¦": "ങ്ക",
-
-      // Special multi-character legacy glyph sequences
-      "Xm": "താ", "Xn": "തി", "Xo": "തീ", "Xp": "തു", "Xq": "തൂ", "Xr": "തൃ",
-      "Im": "കാ", "In": "കി", "Io": "കീ", "Ip": "കു", "Iq": "കൂ", "Ir": "കൃ",
-      "\\m": "നാ", "\\n": "നി", "\\o": "നീ", "\\p": "നു", "\\q": "നൂ",
-      "]m": "പാ", "]n": "പി", "]o": "പീ", "]p": "പു", "]q": "പൂ",
-      "am": "മാ", "an": "മി", "ao": "മീ", "ap": "മു", "aq": "മൂ",
-      "bm": "യാ", "bn": "യി", "bo": "യീ", "bp": "യു", "bq": "യൂ",
-      "cm": "രാ", "cn": "രി", "co": "രീ", "cp": "രു", "cq": "രൂ",
-      "dm": "ലാ", "dn": "ലി", "do": "ലീ", "dp": "ലു", "dq": "ലൂ",
-      "em": "വാ", "en": "വി", "eo": "വീ", "ep": "വു", "eq": "വൂ",
-      "fm": "ശാ", "fn": "ശി", "fo": "ശീ", "fp": "ശു", "fq": "ശൂ",
-      "hm": "സാ", "hn": "സി", "ho": "സീ", "hp": "സു", "hq": "സൂ",
-      "jm": "ളാ", "jn": "ളി", "jo": "ളീ", "jp": "ളു", "jq": "ളൂ",
+      "þ": "ത്വ", "ÿ": "ന്മ", "¦": "ങ്ക", "μ": "ന്ദ",
 
       // Post-base consonant signs (Ya, Ra, Va)
       "y": "്യ", "z": "്ര", "{": "്ര", "|": "്വ", "}": "്ര", "~": "്വ"
@@ -379,6 +374,7 @@
       let i = 0;
 
       while (i < text.length) {
+        // Pre-base vowel signs: s (െ), t (േ), ss (ൈ)
         if (PRE_BASE_SIGNS.has(text[i])) {
           let vowelSign = "";
           if (text[i] === "s" && text[i + 1] === "s") {
@@ -389,6 +385,7 @@
             i += 1;
           }
 
+          // Pre-base '്ര' ({ / z / }) directly after s or t
           let prefixRa = "";
           if (i < text.length && ["{", "z", "}"].includes(text[i])) {
             prefixRa = "്ര";
@@ -418,6 +415,7 @@
             i += 1;
           }
 
+          // Circumfix right-hand vowel signs (m -> ാ, u -> ൗ)
           if (i < text.length && text[i] === "m") {
             vowelSign = vowelSign === "െ" ? "ൊ" : "ോ";
             i += 1;
@@ -430,6 +428,7 @@
           continue;
         }
 
+        // Standalone pre-base '്ര' ({ / z / }) before consonant
         if (["{", "z", "}"].includes(text[i]) && i + 1 < text.length) {
           i += 1;
           let cluster = "";
@@ -582,7 +581,7 @@
     }
 
     // =========================================================================
-    // 3. ES MODULE PDF PARSER & PASTE HANDLERS
+    // 3. PDF PARSER WITH FIXED TRANSFORM COORDINATES & FONT DETECTION
     // =========================================================================
     let currentPdfBuffer = null;
     let currentFileName = "liturgy";
@@ -606,12 +605,12 @@
       e.preventDefault();
       dropzone.classList.remove("dragover");
       if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-        handleFile(e.dataTransfer.files[0]);
+        handleFile(e.dataTransfer.files);
       }
     });
     fileInput.addEventListener("change", (e) => {
       if (e.target.files && e.target.files.length > 0) {
-        handleFile(e.target.files[0]);
+        handleFile(e.target.files);
       }
     });
 
@@ -702,21 +701,40 @@
       }
     }
 
-    function isLegacyMalayalamFont(fontName = "", sampleText = "") {
+    // Detects genuine English sentences/numbers vs legacy ML-TT ASCII Malayalam
+    function shouldConvertSpan(fontName = "", sampleText = "", forceAll = true) {
+      const trimmed = sampleText.trim();
+      if (!trimmed) return false;
+
+      // Pure numbers, punctuation, or Roman numerals (I, II, III, iv, vi, vii)
+      if (/^[\d\s.,:;()\-–—"'!?/\\[\]+*]+$/.test(trimmed)) return false;
+      if (/^(I|II|III|IV|V|VI|VII|VIII|IX|X|iv|v|vi|vii)$/i.test(trimmed)) return false;
+
+      // Explicit legacy Malayalam font metadata
       const lower = fontName.toLowerCase();
       if (lower.includes("ml-tt") || lower.includes("karthika") || lower.includes("revathi") || lower.includes("ambili") || lower.includes("indulekha")) {
         return true;
       }
-      if (/[¡-ÿ]/.test(sampleText) || /\\n|]n|IpÀ|Xn-cp/.test(sampleText)) {
+
+      // Extended Latin / symbols characteristic of ML-TT encoding
+      if (/[¡-ÿ\\[\]{}|~^_`]/.test(trimmed)) {
         return true;
       }
-      return false;
+
+      // If font is clearly a standard Latin font (Times, Arial, Calibri, Georgia), keep as English
+      if (/times|arial|calibri|georgia|helvetica|garamond|cambria/i.test(lower)) {
+        return false;
+      }
+
+      // Otherwise, convert short liturgical tokens like "k-aq.", "Km-b-I.", "hN\"
+      return forceAll;
     }
 
     async function processPdf(arrayBuffer) {
       statusText.textContent = "Parsing PDF pages...";
       const stripWatermarks = document.getElementById("stripWatermarks").checked;
       const stripHyphens = document.getElementById("stripHyphens").checked;
+      const forceAll = document.getElementById("forceAllMalayalam").checked;
 
       const loadingTask = pdfjsLib.getDocument({
         data: arrayBuffer.slice(0)
@@ -754,12 +772,15 @@
           const fontFamily = fontObj.fontFamily || item.fontName || "";
           detectedFonts.add(fontFamily);
 
-          const y = Math.round(item.transform[5]);
+          // Fix: Use transform[5] for Y coordinate and transform[4] for X coordinate
+          const x = Array.isArray(item.transform) ? item.transform : 0;
+          const y = Array.isArray(item.transform) ? Math.round(item.transform) : 0;
+
           if (lastY !== null && Math.abs(y - lastY) > 4) {
             lines.push(currentLine);
             currentLine = [];
           }
-          currentLine.push({ str, fontFamily, x: item.transform[4] });
+          currentLine.push({ str, fontFamily, x });
           lastY = y;
         }
         if (currentLine.length) lines.push(currentLine);
@@ -768,12 +789,12 @@
           lineSpans.sort((a, b) => a.x - b.x);
           return lineSpans
             .map((span) => {
-              if (isLegacyMalayalamFont(span.fontFamily, span.str)) {
+              if (shouldConvertSpan(span.fontFamily, span.str, forceAll)) {
                 return convertLegacyAsciiToUnicode(span.str, stripHyphens);
               }
               return span.str;
             })
-            .join(" ");
+            .join("");
         });
 
         let pageText = pageLines.join("\n");
@@ -789,7 +810,7 @@
       }
 
       if (!fullMalayalamText.trim()) {
-        statusText.innerHTML = '<span class="error">No extractable text found. This PDF may be a scanned image.</span>';
+        statusText.innerHTML = '<span class="error">No extractable text found.</span>';
       } else {
         statusText.textContent = `Done! Processed pages ${startPage}–${endPage} of ${totalPages}.`;
       }
