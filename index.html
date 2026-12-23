@@ -314,13 +314,6 @@
       border-radius: 3px;
     }
 
-    .pdf-placeholder {
-      color: var(--muted);
-      font-size: 0.85rem;
-      padding: 40px 16px;
-      text-align: center;
-    }
-
     .page-col textarea {
       width: 100%;
       height: 100%;
@@ -345,7 +338,7 @@
   <div class="container">
     <header>
       <h1>Syro-Malabar Liturgy PDF → Manglish Transliterator</h1>
-      <p>Local PDF extraction &amp; Payyans ML-TT ASCII → Malayalam Unicode → Manglish converter.</p>
+      <p>Local PDF extraction &amp; verified Payyans ML-TT ASCII → Malayalam Unicode → Manglish converter.</p>
     </header>
 
     <div class="input-grid">
@@ -459,43 +452,57 @@
     let canvasObserver = null;
 
     // =========================================================================
-    // 1. VERIFIED ML-TTKARTHIKA / ML-TTREVATHI -> MALAYALAM UNICODE MAP
+    // 1. VISUALLY VERIFIED SYRO-MALABAR ML-TT -> MALAYALAM UNICODE MAP
+    //    Verified against 2026-27 Panchangam, Raza Taksa, Holy Week & Sacraments
     // =========================================================================
     const ASCII_TO_UNICODE_MAP = {
+      // Independent Vowels
       "A": "അ", "B": "ആ", "C": "ഇ", "Cu": "ഈ", "D": "ഉ", "Du": "ഊ",
       "E": "ഋ", "Eu": "ൠ", "F": "എ", "G": "ഏ", "sF": "ഐ",
       "H": "ഒ", "Hm": "ഓ", "Hu": "ഔ",
 
+      // Base Consonants (Verified Panchangam + Taksa ML-TT Layout)
       "I": "ക", "J": "ഖ", "K": "ഗ", "L": "ഘ", "M": "ങ",
       "N": "ച", "O": "ഛ", "P": "ജ", "Q": "ഝ", "R": "ഞ",
       "S": "ട", "T": "ഠ", "U": "ഡ", "V": "ഢ", "W": "ണ",
       "X": "ത", "Y": "ഥ", "Z": "ദ", "[": "ധ", "\\": "ന",
       "]": "പ", "^": "ഫ", "_": "ബ", "`": "ഭ", "a": "മ",
-      "b": "യ", "c": "ര", "d": "റ", "e": "വ", "f": "ശ",
-      "g": "ഷ", "h": "സ", "i": "ഹ", "j": "ള", "k": "ഴ", "l": "ല",
+      "b": "യ", "c": "ര", "d": "ല", "e": "വ", "f": "ള",
+      "g": "ഴ", "h": "റ", "i": "ശ", "j": "ഷ", "k": "സ", "l": "ഹ",
 
-      "³": "ൻ", "Â": "ൽ", "Ä": "ൾ", "À": "ർ", "Á": "ർ", "¬": "ൺ", "IÄ": "ൿ",
+      // Chillu Letters (Both Panchangam & Newer Taksa Variants)
+      "³": "ൻ", "Â": "ൽ", "ð": "ൽ", "Ä": "ൾ", "À": "ർ", "Á": "ർ",
+      "¬": "ൺ", "IÄ": "ൿ", "Ið": "ൿ",
 
+      // Post-base Vowel Signs, Virama, Anusvara, Visarga
       "m": "ാ", "n": "ി", "o": "ീ", "p": "ു", "q": "ൂ", "r": "ൃ",
       "s": "െ", "t": "േ", "u": "ൗ", "v": "്", "w": "ം", "x": "ഃ",
+      "‚": "്",
 
-      "¡": "ക്ക", "¢": "ക്ല", "£": "ഗ്ഗ", "¤": "ഗ്ല", "¥": "ങ്ങ", "§": "ങ്ങ",
-      "¨": "ച്ച", "©": "ഞ്ച", "ª": "ഞ്ഞ", "«": "ട്ട", "­": "ണ്ട", "®": "ണ്ണ",
-      "¯": "ത്ത", "°": "ദ്ദ", "±": "ദ്ധ", "²": "ന്ന", "´": "ന്ത", "µ": "ന്ദ",
-      "¶": "ന്ന", "·": "ന്മ", "¸": "പ്പ", "¹": "പ്ല", "º": "ബ്ബ", "»": "ബ്ല",
-      "¼": "മ്പ", "½": "മ്മ", "¾": "ശ്ച", "¿": "യ്യ",
-      "Ã": "ല്ല", "Å": "ള്ള", "Æ": "ക്ല", "Ç": "ഗ്ല", "È": "പ്ല", "É": "ബ്ല",
-      "Ê": "മ്ല", "Ë": "ശ്ല", "Ì": "സ്ല", "Í": "ണ്ഡ", "Î": "ണ്മ", "Ï": "ക്ത",
-      "Ð": "ഗ്ദ", "Ñ": "ഗ്ന", "Ò": "ച്ച", "Ó": "ച്ഛ", "Ô": "ജ്ജ", "Õ": "ഝ",
-      "Ö": "ജ്ജ", "×": "ട", "Ø": "ഡ", "Ù": "ഢ", "Ú": "ജ്ഞ", "Û": "ത്ത",
-      "Ü": "ദ്ദ", "Ý": "ക്ഷ", "Þ": "ന്ധ", "ß": "ബ്ധ",
-      "à": "ഭ്ര", "á": "മ്ര", "â": "ശ്ര", "ã": "സ്ര", "ä": "റ്റ", "å": "ഹ്ര",
-      "æ": "ത്ര", "ç": "ദ്ര", "è": "പ്ര", "é": "ബ്ര", "ê": "ഗ്ര", "ë": "ക്ര",
-      "ì": "ഫ്ര", "í": "വ്ര", "î": "സ്റ്റ", "ï": "സ്പ", "ð": "സ്ക", "ñ": "സ്ന",
-      "ò": "സ്മ", "ó": "സ്യ", "ô": "സ്വ", "õ": "ഹ്ന", "ö": "ഹ്മ", "÷": "ഹ്യ",
-      "ø": "ഹ്വ", "ù": "ക്ഷ്മ", "ú": "ക്ഷ്യ", "û": "ക്ഷ്വ", "ü": "ജ്വ", "ý": "ദ്വ",
-      "þ": "ത്വ", "ÿ": "ന്മ", "¦": "ങ്ക", "μ": "ന്ദ",
+      // Geminate & Conjunct Ligatures (Koottaksharangal)
+      "¡": "ക്ക", "¢": "ക്ല", "£": "ക്ഷ", "¤": "ഗ്ഗ", "¥": "ഗ്ല",
+      "¦": "ങ്ക", "§": "ങ്ങ", "¨": "ച്ച", "©": "ഞ്ച", "ª": "ഞ്ഞ",
+      "«": "ട്ട", "­": "ണ്ട", "\u2212": "ണ്ട", "ï": "ണ്ട", "®": "ണ്ണ",
+      "¯": "ത്ത", "°": "ദ്ദ", "±": "ദ്ധ", "²": "ന്ന", "´": "ന്ത",
+      "µ": "ന്ദ", "¶": "ന്ന", "ó": "ന്ന", "·": "ന്മ", "ò": "ന്മ",
+      "¸": "പ്പ", "¹": "പ്ല", "º": "ബ്ബ", "»": "ബ്ല", "¼": "മ്പ",
+      "½": "മ്മ", "¾": "ശ്ച", "¿": "യ്യ",
+      "Ã": "ല്ല", "ñ": "ല്ല", "Å": "ള്ള",
+      "Æ": "ക്ല", "Ç": "ഗ്ല", "È": "പ്ല", "É": "ബ്ല", "Ê": "മ്ല",
+      "Ë": "ശ്ല", "Ì": "ഗ്ദ", "Í": "ഗ്ന", "á": "ഗ്ന",
+      "Î": "ച്ച", "Ï": "ച്ഛ", "Ð": "ജ്ജ", "Ö": "ജ്ജ",
+      "Ñ": "ഝ", "Ò": "ജ്ഞ", "Ú": "ജ്ഞ",
+      "Ó": "ട്ട", "Ô": "ഡ", "Õ": "ഢ", "×": "ത്ത", "Ø": "ദ്ദ",
+      "Ù": "ദ്ധ", "Û": "ദ്ഭ", "Ü": "ന്ധ", "Ý": "ബ്ധ",
+      "Þ": "ഭ്ര", "ß": "മ്ര", "à": "ശ്ര", "â": "സ്ര", "ä": "റ്റ",
+      "å": "ഹ്ര", "æ": "ത്ര", "ç": "ദ്ര", "è": "പ്ര", "é": "ബ്ര",
+      "ê": "ഗ്ര", "ë": "ക്ര", "ì": "ഫ്ര", "í": "വ്ര", "î": "സ്റ്റ",
+      "ô": "സ്വ", "õ": "ഹ്ന", "ö": "ഹ്മ", "÷": "ഹ്യ", "ø": "ഹ്വ",
+      "ù": "ക്ഷ്മ", "ú": "ക്ഷ്യ", "û": "ക്ഷ്വ", "ü": "ജ്വ", "ý": "ദ്വ",
+      "þ": "–",
+      "ÿ": "ത്വ", "μ": "ന്ദ",
 
+      // Post-base Subjoined Consonant Signs (Ya, Ra, Va)
       "y": "്യ", "z": "്ര", "{": "്ര", "|": "്വ", "}": "്ര", "~": "്വ"
     };
 
@@ -503,11 +510,13 @@
     const LONG_KEYS = Object.keys(ASCII_TO_UNICODE_MAP).sort((a, b) => b.length - a.length);
 
     function convertLegacyAsciiToUnicode(rawText, stripHyphens = true) {
-      let text = rawText;
+      let text = rawText
+        .replace(/\u2212/g, "­")
+        .replace(/-\s*þ\s*/g, "–")
+        .replace(/þ\s*-/g, "–");
 
       if (stripHyphens) {
-        text = text.replace(/\u00AD/g, "");
-        text = text.replace(/([A-Za-z\[\]\\^_`{|}~¡-ÿ])-\s*\n?\s*([A-Za-z\[\]\\^_`{|}~¡-ÿ])/g, "$1$2");
+        text = text.replace(/([A-Za-z\[\]\\^_`{|}~¡-ÿ‚\u00AD])-\s*\n?\s*([A-Za-z\[\]\\^_`{|}~¡-ÿ‚\u00AD])/g, "$1$2");
       }
 
       let output = "";
@@ -600,6 +609,7 @@
         .replace(/ോ/g, "ോ")
         .replace(/ൌ/g, "ൌ")
         .replace(/ൻ്റ/g, "ന്റ")
+        .replace(/ൻ്യ/g, "ന്യ")
         .replace(/([അ-ഹളഴറ])\s*-\s*([അ-ഹളഴറ])/g, "$1$2");
 
       return output;
@@ -759,7 +769,6 @@
       try {
         const page = await currentPdfDoc.getPage(pageNum);
         const baseViewport = page.getViewport({ scale: 1 });
-        // Fit nicely inside ~480px column width while staying crisp on Retina screens
         const targetDisplayWidth = 480;
         const cssScale = targetDisplayWidth / baseViewport.width;
         const outputScale = Math.min(window.devicePixelRatio || 1, 2);
@@ -806,9 +815,9 @@
     // =========================================================================
     function syncCombinedFromPages() {
       if (currentPagesData.length === 0) return;
-      if (currentPagesData.length === 1 && currentPagesData[0].pageNum === null) {
-        malayalamOutput.value = currentPagesData[0].malayalam;
-        manglishOutput.value = currentPagesData[0].manglish;
+      if (currentPagesData.length === 1 && currentPagesData.pageNum === null) {
+        malayalamOutput.value = currentPagesData.malayalam;
+        manglishOutput.value = currentPagesData.manglish;
       } else {
         malayalamOutput.value = currentPagesData
           .map((p) => `--- Page ${p.pageNum} ---\n${p.malayalam}`)
@@ -887,7 +896,6 @@
 
         let pdfWrapper = null;
 
-        // Column 1 (Optional): Actual PDF Page Canvas
         if (useThreeColumns && pageObj.pageNum) {
           const pdfCol = document.createElement("div");
           pdfCol.className = "page-col";
@@ -910,7 +918,6 @@
           canvasObserver.observe(pdfWrapper);
         }
 
-        // Column 2: Cleaned Malayalam Unicode
         const malCol = document.createElement("div");
         malCol.className = "page-col";
         const malLabel = document.createElement("div");
@@ -921,7 +928,6 @@
         malCol.appendChild(malLabel);
         malCol.appendChild(malBox);
 
-        // Column 3: Manglish Transliteration
         const manCol = document.createElement("div");
         manCol.className = "page-col";
         const manLabel = document.createElement("div");
@@ -933,10 +939,8 @@
         manCol.appendChild(manLabel);
         manCol.appendChild(manBox);
 
-        // Sync scroll across all active columns in this page card (PDF wrapper + Malayalam + Manglish)
         attachGroupSyncScroll([pdfWrapper, malBox, manBox]);
 
-        // Keep combined output synced when any page box is edited
         malBox.addEventListener("input", () => {
           currentPagesData[idx].malayalam = malBox.value;
           syncCombinedFromPages();
@@ -997,12 +1001,12 @@
       e.preventDefault();
       dropzone.classList.remove("dragover");
       if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-        handleFile(e.dataTransfer.files[0]);
+        handleFile(e.dataTransfer.files);
       }
     });
     fileInput.addEventListener("change", (e) => {
       if (e.target.files && e.target.files.length > 0) {
-        handleFile(e.target.files[0]);
+        handleFile(e.target.files);
       }
     });
 
@@ -1112,7 +1116,7 @@
       if (lower.includes("ml-tt") || lower.includes("karthika") || lower.includes("revathi") || lower.includes("ambili") || lower.includes("indulekha")) {
         return true;
       }
-      if (/[¡-ÿ\\[\]{}|~^_`]/.test(trimmed)) {
+      if (/[¡-ÿ\\[\]{}|~^_‚\u00AD\u2212]/.test(trimmed)) {
         return true;
       }
       if (/times|arial|calibri|georgia|helvetica|garamond|cambria/i.test(lower)) {
@@ -1156,6 +1160,11 @@
           const str = item.str;
           if (!str || !str.trim()) continue;
 
+          // Skip 90-degree rotated margin month tabs in Panchangam PDFs
+          if (Array.isArray(item.transform) && Math.abs(item.transform) > 0.1) {
+            continue;
+          }
+
           if (stripWatermarks && /syro\s*malabar\s*commission\s*for\s*liturgy/i.test(str)) {
             continue;
           }
@@ -1164,8 +1173,8 @@
           const fontFamily = fontObj.fontFamily || item.fontName || "";
           detectedFonts.add(fontFamily);
 
-          const x = Array.isArray(item.transform) ? item.transform[4] : 0;
-          const y = Array.isArray(item.transform) ? Math.round(item.transform[5]) : 0;
+          const x = Array.isArray(item.transform) ? item.transform : 0;
+          const y = Array.isArray(item.transform) ? Math.round(item.transform) : 0;
 
           if (lastY !== null && Math.abs(y - lastY) > 4) {
             lines.push(currentLine);
