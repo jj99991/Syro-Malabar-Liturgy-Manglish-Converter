@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Syro-Malabar Liturgy PDF → Manglish Transliterator</title>
-  <script src="./pdf.js"></script>
+  <script src="./pdf.mjs"></script>
   <style>
     :root {
       --bg: #f8fafc;
@@ -293,7 +293,7 @@
     if (typeof pdfjsLib === "undefined") {
       statusText.innerHTML = '<span class="error">Error: PDF.js library failed to load. Check your internet connection or ad-blocker.</span>';
     } else {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdf.worker.js"
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdf.worker.mjs"
     }
 
     // =========================================================================
