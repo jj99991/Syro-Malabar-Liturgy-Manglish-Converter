@@ -453,7 +453,6 @@
 
     // =========================================================================
     // 1. VISUALLY VERIFIED SYRO-MALABAR ML-TT -> MALAYALAM UNICODE MAP
-    //    Verified against 2026-27 Panchangam, Raza Taksa, Holy Week & Sacraments
     // =========================================================================
     const ASCII_TO_UNICODE_MAP = {
       // Independent Vowels
@@ -461,7 +460,7 @@
       "E": "ഋ", "Eu": "ൠ", "F": "എ", "G": "ഏ", "sF": "ഐ",
       "H": "ഒ", "Hm": "ഓ", "Hu": "ഔ",
 
-      // Base Consonants (Verified Panchangam + Taksa ML-TT Layout)
+      // Base Consonants
       "I": "ക", "J": "ഖ", "K": "ഗ", "L": "ഘ", "M": "ങ",
       "N": "ച", "O": "ഛ", "P": "ജ", "Q": "ഝ", "R": "ഞ",
       "S": "ട", "T": "ഠ", "U": "ഡ", "V": "ഢ", "W": "ണ",
@@ -470,7 +469,7 @@
       "b": "യ", "c": "ര", "d": "ല", "e": "വ", "f": "ള",
       "g": "ഴ", "h": "റ", "i": "ശ", "j": "ഷ", "k": "സ", "l": "ഹ",
 
-      // Chillu Letters (Both Panchangam & Newer Taksa Variants)
+      // Chillu Letters
       "³": "ൻ", "Â": "ൽ", "ð": "ൽ", "Ä": "ൾ", "À": "ർ", "Á": "ർ",
       "¬": "ൺ", "IÄ": "ൿ", "Ið": "ൿ",
 
@@ -815,9 +814,9 @@
     // =========================================================================
     function syncCombinedFromPages() {
       if (currentPagesData.length === 0) return;
-      if (currentPagesData.length === 1 && currentPagesData.pageNum === null) {
-        malayalamOutput.value = currentPagesData.malayalam;
-        manglishOutput.value = currentPagesData.manglish;
+      if (currentPagesData.length === 1 && currentPagesData[0].pageNum === null) {
+        malayalamOutput.value = currentPagesData[0].malayalam;
+        manglishOutput.value = currentPagesData[0].manglish;
       } else {
         malayalamOutput.value = currentPagesData
           .map((p) => `--- Page ${p.pageNum} ---\n${p.malayalam}`)
@@ -1001,12 +1000,12 @@
       e.preventDefault();
       dropzone.classList.remove("dragover");
       if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-        handleFile(e.dataTransfer.files);
+        handleFile(e.dataTransfer.files[0]);
       }
     });
     fileInput.addEventListener("change", (e) => {
       if (e.target.files && e.target.files.length > 0) {
-        handleFile(e.target.files);
+        handleFile(e.target.files[0]);
       }
     });
 
@@ -1161,7 +1160,7 @@
           if (!str || !str.trim()) continue;
 
           // Skip 90-degree rotated margin month tabs in Panchangam PDFs
-          if (Array.isArray(item.transform) && Math.abs(item.transform) > 0.1) {
+          if (Array.isArray(item.transform) && Math.abs(item.transform[1]) > 0.1) {
             continue;
           }
 
@@ -1173,8 +1172,8 @@
           const fontFamily = fontObj.fontFamily || item.fontName || "";
           detectedFonts.add(fontFamily);
 
-          const x = Array.isArray(item.transform) ? item.transform : 0;
-          const y = Array.isArray(item.transform) ? Math.round(item.transform) : 0;
+          const x = Array.isArray(item.transform) ? item.transform[4] : 0;
+          const y = Array.isArray(item.transform) ? Math.round(item.transform[5]) : 0;
 
           if (lastY !== null && Math.abs(y - lastY) > 4) {
             lines.push(currentLine);
