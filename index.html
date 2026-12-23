@@ -27,7 +27,7 @@
       padding: 20px;
     }
 
-    .container { max-width: 1320px; margin: 0 auto; }
+    .container { max-width: 1580px; margin: 0 auto; }
 
     header { margin-bottom: 18px; }
     header h1 { font-size: 1.45rem; font-weight: 700; color: var(--primary); }
@@ -216,11 +216,11 @@
       font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
-    /* Page-by-Page Side-by-Side Spread View */
+    /* Page-by-Page Spread View (2-Column or 3-Column with Original PDF) */
     .page-by-page-container {
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 22px;
     }
 
     .page-card {
@@ -228,7 +228,7 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       overflow: hidden;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
     }
 
     .page-card-header {
@@ -248,27 +248,40 @@
       grid-template-columns: 1fr 1fr;
     }
 
+    .page-spread.three-col {
+      grid-template-columns: 1.05fr 1fr 1fr;
+    }
+
+    @media (max-width: 1100px) {
+      .page-spread.three-col { grid-template-columns: 1fr; }
+    }
+
     @media (max-width: 860px) {
       .page-spread { grid-template-columns: 1fr; }
     }
 
-    .page-half {
+    .page-col {
       display: flex;
       flex-direction: column;
-    }
-
-    .page-half:first-child {
       border-right: 1px solid var(--border);
+      min-width: 0;
     }
 
-    @media (max-width: 860px) {
-      .page-half:first-child {
+    .page-col:last-child {
+      border-right: none;
+    }
+
+    @media (max-width: 1100px) {
+      .page-spread.three-col .page-col {
         border-right: none;
         border-bottom: 1px solid var(--border);
       }
+      .page-spread.three-col .page-col:last-child {
+        border-bottom: none;
+      }
     }
 
-    .page-half-label {
+    .page-col-label {
       padding: 5px 12px;
       background: #f8fafc;
       border-bottom: 1px solid var(--border);
@@ -277,11 +290,41 @@
       color: var(--muted);
       text-transform: uppercase;
       letter-spacing: 0.03em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
 
-    .page-half textarea {
-      width: 100%;
+    .pdf-canvas-wrapper {
+      background: #e2e8f0;
+      padding: 12px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      overflow: auto;
+      max-height: 620px;
       min-height: 460px;
+    }
+
+    .pdf-canvas-wrapper canvas {
+      max-width: 100%;
+      height: auto;
+      background: #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+      border-radius: 3px;
+    }
+
+    .pdf-placeholder {
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 40px 16px;
+      text-align: center;
+    }
+
+    .page-col textarea {
+      width: 100%;
+      height: 100%;
+      min-height: 540px;
       border: none;
       padding: 14px;
       font-size: 0.95rem;
@@ -291,7 +334,7 @@
       font-family: "Noto Sans Malayalam", "Inter", system-ui, sans-serif;
     }
 
-    .page-half textarea.manglish-page-box {
+    .page-col textarea.manglish-page-box {
       font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
@@ -336,8 +379,12 @@
           Convert all non-English text
         </label>
         <label>
-          <input type="checkbox" id="pageByPageView" />
-          Page-by-page side-by-side view
+          <input type="checkbox" id="pageByPageView" checked />
+          Page-by-page view
+        </label>
+        <label id="showOriginalPdfLabel">
+          <input type="checkbox" id="showOriginalPdf" checked />
+          Show original PDF page (3-column)
         </label>
         <label id="syncScrollLabel">
           <input type="checkbox" id="syncScroll" checked />
@@ -365,7 +412,7 @@
     </div>
 
     <!-- Continuous 2-Column View -->
-    <div class="workspace" id="continuousWorkspace">
+    <div class="workspace hidden" id="continuousWorkspace">
       <div class="pane">
         <div class="pane-header">
           <span>Stage 1: Cleaned Malayalam Unicode (Editable)</span>
@@ -382,8 +429,8 @@
       </div>
     </div>
 
-    <!-- Page-by-Page Side-by-Side View -->
-    <div class="page-by-page-container hidden" id="pageByPageContainer"></div>
+    <!-- Page-by-Page Spread View (2-Column or 3-Column) -->
+    <div class="page-by-page-container" id="pageByPageContainer"></div>
   </div>
 
   <script type="module">
@@ -397,6 +444,7 @@
     const continuousWorkspace = document.getElementById("continuousWorkspace");
     const pageByPageContainer = document.getElementById("pageByPageContainer");
     const pageByPageCheckbox = document.getElementById("pageByPageView");
+    const showOriginalPdfCheckbox = document.getElementById("showOriginalPdf");
     const syncScrollCheckbox = document.getElementById("syncScroll");
 
     const malayalamOutput = document.getElementById("malayalamOutput");
@@ -405,9 +453,10 @@
 
     let pdfjsLib = null;
     let currentPdfBuffer = null;
+    let currentPdfDoc = null;
     let currentFileName = "liturgy";
-    // Stores [{ pageNum, malayalam, manglish }]
     let currentPagesData = [];
+    let canvasObserver = null;
 
     // =========================================================================
     // 1. VERIFIED ML-TTKARTHIKA / ML-TTREVATHI -> MALAYALAM UNICODE MAP
@@ -663,38 +712,97 @@
     }
 
     // =========================================================================
-    // 3. BIDIRECTIONAL PROPORTIONAL SCROLL SYNC
+    // 3. MULTI-ELEMENT PROPORTIONAL SCROLL SYNC (PDF CANVAS + MAL + MANGLISH)
     // =========================================================================
     let activeScrollSource = null;
     let scrollReleaseTimer = null;
 
-    function attachSyncScroll(boxA, boxB) {
-      function sync(source, target) {
-        if (!syncScrollCheckbox.checked) return;
-        if (activeScrollSource && activeScrollSource !== source) return;
+    function attachGroupSyncScroll(elements) {
+      const validElements = elements.filter(Boolean);
+      validElements.forEach((source) => {
+        source.addEventListener("scroll", () => {
+          if (!syncScrollCheckbox.checked) return;
+          if (activeScrollSource && activeScrollSource !== source) return;
 
-        activeScrollSource = source;
-        const sourceMax = source.scrollHeight - source.clientHeight;
-        const targetMax = target.scrollHeight - target.clientHeight;
+          activeScrollSource = source;
+          const sourceMax = source.scrollHeight - source.clientHeight;
 
-        if (sourceMax > 0 && targetMax > 0) {
-          target.scrollTop = Math.round((source.scrollTop / sourceMax) * targetMax);
-        }
+          if (sourceMax > 0) {
+            const ratio = source.scrollTop / sourceMax;
+            validElements.forEach((target) => {
+              if (target !== source) {
+                const targetMax = target.scrollHeight - target.clientHeight;
+                if (targetMax > 0) {
+                  target.scrollTop = Math.round(ratio * targetMax);
+                }
+              }
+            });
+          }
 
-        clearTimeout(scrollReleaseTimer);
-        scrollReleaseTimer = setTimeout(() => {
-          activeScrollSource = null;
-        }, 60);
-      }
-
-      boxA.addEventListener("scroll", () => sync(boxA, boxB));
-      boxB.addEventListener("scroll", () => sync(boxB, boxA));
+          clearTimeout(scrollReleaseTimer);
+          scrollReleaseTimer = setTimeout(() => {
+            activeScrollSource = null;
+          }, 60);
+        });
+      });
     }
 
-    attachSyncScroll(malayalamOutput, manglishOutput);
+    attachGroupSyncScroll([malayalamOutput, manglishOutput]);
 
     // =========================================================================
-    // 4. VIEW RENDERING (CONTINUOUS 2-COLUMN VS PAGE-BY-PAGE SIDE-BY-SIDE)
+    // 4. LAZY PDF PAGE CANVAS RENDERER
+    // =========================================================================
+    async function renderPdfPageToCanvas(pageNum, canvas, statusLabel) {
+      if (!currentPdfDoc || !pageNum || canvas.dataset.rendered === "true") return;
+      canvas.dataset.rendered = "rendering";
+
+      try {
+        const page = await currentPdfDoc.getPage(pageNum);
+        const baseViewport = page.getViewport({ scale: 1 });
+        // Fit nicely inside ~480px column width while staying crisp on Retina screens
+        const targetDisplayWidth = 480;
+        const cssScale = targetDisplayWidth / baseViewport.width;
+        const outputScale = Math.min(window.devicePixelRatio || 1, 2);
+
+        const viewport = page.getViewport({ scale: cssScale * outputScale });
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        canvas.style.width = `${Math.floor(baseViewport.width * cssScale)}px`;
+        canvas.style.height = `${Math.floor(baseViewport.height * cssScale)}px`;
+
+        const ctx = canvas.getContext("2d");
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        canvas.dataset.rendered = "true";
+        if (statusLabel) statusLabel.textContent = "";
+      } catch (err) {
+        console.error(`Error rendering page ${pageNum} canvas:`, err);
+        canvas.dataset.rendered = "error";
+        if (statusLabel) statusLabel.textContent = "Preview failed";
+      }
+    }
+
+    function setupCanvasLazyObserver() {
+      if (canvasObserver) canvasObserver.disconnect();
+      canvasObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              const wrapper = entry.target;
+              const pageNum = parseInt(wrapper.dataset.pageNum, 10);
+              const canvas = wrapper.querySelector("canvas");
+              const statusLabel = wrapper.querySelector(".render-status");
+              if (pageNum && canvas) {
+                renderPdfPageToCanvas(pageNum, canvas, statusLabel);
+              }
+            }
+          });
+        },
+        { rootMargin: "300px 0px" }
+      );
+    }
+
+    // =========================================================================
+    // 5. VIEW RENDERING (CONTINUOUS VS 2-COL PAGE VS 3-COL PDF+MAL+MANGLISH)
     // =========================================================================
     function syncCombinedFromPages() {
       if (currentPagesData.length === 0) return;
@@ -750,6 +858,13 @@
         return;
       }
 
+      const hasPdfPages = Boolean(currentPdfDoc && currentPagesData.some((p) => p.pageNum !== null));
+      const useThreeColumns = showOriginalPdfCheckbox.checked && hasPdfPages;
+
+      if (useThreeColumns) {
+        setupCanvasLazyObserver();
+      }
+
       currentPagesData.forEach((pageObj, idx) => {
         const card = document.createElement("div");
         card.className = "page-card";
@@ -768,35 +883,60 @@
         header.appendChild(updatePageBtn);
 
         const spread = document.createElement("div");
-        spread.className = "page-spread";
+        spread.className = useThreeColumns ? "page-spread three-col" : "page-spread";
 
-        // Left half: Malayalam
-        const leftHalf = document.createElement("div");
-        leftHalf.className = "page-half";
-        const leftLabel = document.createElement("div");
-        leftLabel.className = "page-half-label";
-        leftLabel.textContent = "Malayalam Unicode";
+        let pdfWrapper = null;
+
+        // Column 1 (Optional): Actual PDF Page Canvas
+        if (useThreeColumns && pageObj.pageNum) {
+          const pdfCol = document.createElement("div");
+          pdfCol.className = "page-col";
+
+          const pdfLabel = document.createElement("div");
+          pdfLabel.className = "page-col-label";
+          pdfLabel.innerHTML = `<span>Original PDF Page</span><span class="render-status" style="font-weight:400;">Loading...</span>`;
+
+          pdfWrapper = document.createElement("div");
+          pdfWrapper.className = "pdf-canvas-wrapper";
+          pdfWrapper.dataset.pageNum = String(pageObj.pageNum);
+
+          const canvas = document.createElement("canvas");
+          pdfWrapper.appendChild(canvas);
+
+          pdfCol.appendChild(pdfLabel);
+          pdfCol.appendChild(pdfWrapper);
+          spread.appendChild(pdfCol);
+
+          canvasObserver.observe(pdfWrapper);
+        }
+
+        // Column 2: Cleaned Malayalam Unicode
+        const malCol = document.createElement("div");
+        malCol.className = "page-col";
+        const malLabel = document.createElement("div");
+        malLabel.className = "page-col-label";
+        malLabel.textContent = "Malayalam Unicode";
         const malBox = document.createElement("textarea");
         malBox.value = pageObj.malayalam;
-        leftHalf.appendChild(leftLabel);
-        leftHalf.appendChild(malBox);
+        malCol.appendChild(malLabel);
+        malCol.appendChild(malBox);
 
-        // Right half: Manglish
-        const rightHalf = document.createElement("div");
-        rightHalf.className = "page-half";
-        const rightLabel = document.createElement("div");
-        rightLabel.className = "page-half-label";
-        rightLabel.textContent = "Manglish Transliteration";
+        // Column 3: Manglish Transliteration
+        const manCol = document.createElement("div");
+        manCol.className = "page-col";
+        const manLabel = document.createElement("div");
+        manLabel.className = "page-col-label";
+        manLabel.textContent = "Manglish Transliteration";
         const manBox = document.createElement("textarea");
         manBox.className = "manglish-page-box";
         manBox.value = pageObj.manglish;
-        rightHalf.appendChild(rightLabel);
-        rightHalf.appendChild(manBox);
+        manCol.appendChild(manLabel);
+        manCol.appendChild(manBox);
 
-        // Sync scroll within this page spread too
-        attachSyncScroll(malBox, manBox);
+        // Sync scroll across all active columns in this page card (PDF wrapper + Malayalam + Manglish)
+        attachGroupSyncScroll([pdfWrapper, malBox, manBox]);
 
-        // Keep data synced on edits
+        // Keep combined output synced when any page box is edited
         malBox.addEventListener("input", () => {
           currentPagesData[idx].malayalam = malBox.value;
           syncCombinedFromPages();
@@ -815,8 +955,8 @@
             : "Updated Manglish.";
         });
 
-        spread.appendChild(leftHalf);
-        spread.appendChild(rightHalf);
+        spread.appendChild(malCol);
+        spread.appendChild(manCol);
         card.appendChild(header);
         card.appendChild(spread);
         pageByPageContainer.appendChild(card);
@@ -837,9 +977,15 @@
     }
 
     pageByPageCheckbox.addEventListener("change", applyActiveViewMode);
+    showOriginalPdfCheckbox.addEventListener("change", () => {
+      if (!pageByPageCheckbox.checked && showOriginalPdfCheckbox.checked) {
+        pageByPageCheckbox.checked = true;
+      }
+      applyActiveViewMode();
+    });
 
     // =========================================================================
-    // 5. EVENT LISTENERS & FILE HANDLERS
+    // 6. EVENT LISTENERS & FILE HANDLERS
     // =========================================================================
     dropzone.addEventListener("click", () => fileInput.click());
     dropzone.addEventListener("dragover", (e) => {
@@ -869,6 +1015,7 @@
       const stripWatermarks = document.getElementById("stripWatermarks").checked;
       const stripHyphens = document.getElementById("stripHyphens").checked;
 
+      currentPdfDoc = null;
       let cleaned = raw;
       if (stripWatermarks) {
         cleaned = cleaned.replace(/syro\s*malabar\s*commission\s*for\s*liturgy/gi, "");
@@ -984,6 +1131,7 @@
         data: arrayBuffer.slice(0)
       });
       const pdf = await loadingTask.promise;
+      currentPdfDoc = pdf;
       const totalPages = pdf.numPages;
 
       const startInput = parseInt(document.getElementById("startPage").value, 10) || 1;
@@ -1074,7 +1222,7 @@
     }
 
     // =========================================================================
-    // 6. LOAD PDF.JS MODULE LAST SO UI ALWAYS WORKS EVEN IF MODULE FAILS
+    // 7. LOAD PDF.JS MODULE LAST SO UI ALWAYS WORKS EVEN IF MODULE FAILS
     // =========================================================================
     if (window.location.protocol === "file:") {
       statusText.innerHTML =
