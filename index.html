@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Syro-Malabar Liturgy PDF → Manglish Transliterator</title>
+  <script src="https://cloudflare.com"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #7c2d12;
+      --primary-hover: #9a3412;
+      --accent-bg: #fff7ed;
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-top: 4px;
+    }
+
+    .dropzone {
+      background: var(--surface);
+      border: 2px dashed #cbd5e1;
+      border-radius: var(--radius);
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-bottom: 20px;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--primary);
+      background: var(--accent-bg);
+    }
+
+    .dropzone strong {
+      display: block;
+      font-size: 1.05rem;
+      margin-bottom: 4px;
+    }
+
+    .dropzone span {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-bottom: 20px;
+    }
+
+    .options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      font-size: 0.9rem;
+    }
+
+    .options label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .page-range {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .page-range input {
+      width: 64px;
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.85rem;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    button.secondary {
+      background: #f1f5f9;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    button.secondary:hover:not(:disabled) {
+      background: #e2e8f0;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .status-bar {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 860px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .pane {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .pane-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: #f8fafc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    textarea {
+      width: 100%;
+      height: 540px;
+      border: none;
+      padding: 16px;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      resize: vertical;
+      outline: none;
+      font-family: "Noto Sans Malayalam", "Inter", system-ui, sans-serif;
+    }
+
+    #manglishOutput {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Syro-Malabar Liturgy PDF Transliterator</h1>
+      <p>Converts legacy ML-TT ASCII Malayalam PDFs into clean Malayalam Unicode and phonetic Manglish locally in your browser.</p>
+    </header>
+
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="fileInput" accept="application/pdf" hidden />
+      <strong>Drop a Syro-Malabar Liturgy PDF here, or click to browse</strong>
+      <span>100% client-side processing — your files never leave your device</span>
+    </div>
+
+    <div class="controls">
+      <div class="options">
+        <label>
+          <input type="checkbox" id="stripWatermarks" checked />
+          Strip commission watermarks
+        </label>
+        <label>
+          <input type="checkbox" id="stripHyphens" checked />
+          Remove soft line-wrap hyphens
+        </label>
+        <div class="page-range">
+          <span>Pages:</span>
+          <input type="number" id="startPage" min="1" placeholder="1" />
+          <span>to</span>
+          <input type="number" id="endPage" min="1" placeholder="End" />
+          <button class="secondary" id="reprocessBtn" disabled>Apply</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="secondary" id="copyManglishBtn" disabled>Copy Manglish</button>
+        <button id="downloadTxtBtn" disabled>Download .TXT</button>
+        <button id="downloadDocBtn" disabled>Download .DOC</button>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <span id="statusText">Ready. Select a PDF file to begin.</span>
+      <span id="fontBadge"></span>
+    </div>
+
+    <div class="workspace">
+      <div class="pane">
+        <div class="pane-header">
+          <span>Stage 1: Cleaned Malayalam Unicode (Editable)</span>
+          <button class="secondary" id="retransliterateBtn" style="padding: 4px 10px; font-size: 0.8rem;" disabled>Update Manglish →</button>
+        </div>
+        <textarea id="malayalamOutput" placeholder="Converted Malayalam Unicode will appear here..."></textarea>
+      </div>
+
+      <div class="pane">
+        <div class="pane-header">
+          <span>Stage 2: English Transliteration (Manglish)</span>
+        </div>
+        <textarea id="manglishOutput" placeholder="Transliterated Manglish output will appear here..."></textarea>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cloudflare.com";
+
+    // =========================================================================
+    // 1. PAYYANS LEGACY ASCII (ML-TTKarthika / ML-TTRevathi) -> MALAYALAM UNICODE
+    // =========================================================================
+    const ASCII_TO_UNICODE_MAP = {
+      // Vowels
+      "A": "അ", "B": "ആ", "C": "ഇ", "Cu": "ഈ", "D": "ഉ", "Du": "ഊ",
+      "E": "ഋ", "F": "എ", "G": "ഏ", "sF": "ഐ", "H": "ഒ", "Hm": "ഓ", "Hu": "ഔ",
+
+      // Consonants
+      "I": "ക", "J": "ഖ", "K": "ഗ", "L": "ഘ", "M": "ങ",
+      "N": "ച", "O": "ഛ", "P": "ജ", "Q": "ഝ", "R": "ഞ",
+      "S": "ട", "T": "ഠ", "U": "ഡ", "V": "ഢ", "W": "ണ",
+      "X": "ത", "Y": "ഥ", "Z": "ദ", "[": "ധ", "\\": "ന",
+      "]": "പ", "^": "ഫ", "_": "ബ", "`": "ഭ", "a": "മ",
+      "b": "യ", "c": "ര", "d": "ല", "e": "വ", "f": "ശ",
+      "g": "ഷ", "h": "സ", "i": "ഹ", "j": "ള", "k": "ഴ", "l": "റ",
+
+      // Chillu letters
+      "³": "ൻ", "Â": "ൽ", "Ä": "ൾ", "À": "ർ", "¬": "ൺ", "IÄ": "ൿ",
+
+      // Vowel signs (Post-base & Modifier signs)
+      "m": "ാ", "n": "ി", "o": "ീ", "p": "ു", "q": "ൂ", "r": "ൃ",
+      "s": "െ", "t": "േ", "u": "ൗ", "v": "്", "w": "ം", "x": "ഃ",
+
+      // Conjuncts (Koottaksharangal) & Special Ligatures
+      "¡": "ക്ക", "£": "ഗ്ഗ", "§": "ങ്ങ", "¨": "ച്ച", "Ö": "ജ്ജ", "ª": "ഞ്ഞ",
+      "«": "ട്ട", "Í": "ണ്ഡ", "®": "ണ്ണ", "¯": "ത്ത", "°": "ദ്ദ", "±": "ദ്ധ",
+      "¶": "ന്ന", "¸": "പ്പ", "º": "ബ്ബ", "½": "മ്മ", "¿": "യ്യ", "Ã": "ല്ല",
+      "Å": "ള്ള", "ä": "റ്റ", "´": "ന്ത", "µ": "ന്ദ", "¼": "മ്പ", "¦": "ങ്ക",
+      "©": "ഞ്ച", "­": "ണ്ട", "¾": "ശ്ച", "Ý": "ക്ഷ", "Ú": "ജ്ഞ", "Û": "ത്ത",
+      "Ü": "ദ്ദ", "Þ": "ന്ധ", "ß": "ബ്ധ", "à": "ഭ്ര", "á": "മ്ര", "â": "ശ്ര",
+      "ã": "സ്ര", "å": "ഹ്ര", "æ": "ത്ര", "ç": "ദ്ര", "è": "പ്ര", "é": "ബ്ര",
+      "ê": "ഗ്ര", "ë": "ക്ര", "ì": "ഫ്ര", "í": "വ്ര", "î": "സ്റ്റ", "ï": "സ്പ",
+      "ð": "സ്ക", "ñ": "സ്ന", "ò": "സ്മ", "ó": "സ്യ", "ô": "സ്വ", "õ": "ഹ്ന",
+      "ö": "ഹ്മ", "÷": "ഹ്യ", "ø": "ഹ്വ", "ù": "ക്ഷ്മ", "ú": "ക്ഷ്യ", "û": "ക്ഷ്വ",
+      "ü": "ജ്വ", "ý": "ദ്വ", "þ": "ത്വ", "ÿ": "ന്മ",
+      "¸": "പ്പ", "¹": "പ്ല", "»": "ബ്ല", "À": "ർ", "Á": "ർ",
+      "Æ": "ക്ല", "Ç": "ഗ്ല", "È": "പ്ല", "É": "ബ്ല", "Ê": "മ്ല", "Ë": "ശ്ല",
+      "Ì": "സ്ല", "Î": "ണ്മ", "Ï": "ക്ത", "Ð": "ഗ്ദ", "Ñ": "ഗ്ന", "Ò": "ച്ച",
+      "Ó": "ച്ഛ", "Ô": "ജ്ജ", "Õ": "ഝ", "×": "ട", "Ø": "ഡ", "Ù": "ഢ",
+      "y": "്യ", "z": "്ര", "{": "്ര", "|": "്വ", "}": "്ര", "~": "്വ"
+    };
+
+    const PRE_BASE_SIGNS = new Set(["s", "t"]); // െ, േ
+    const LONG_KEYS = Object.keys(ASCII_TO_UNICODE_MAP).sort((a, b) => b.length - a.length);
+
+    function convertLegacyAsciiToUnicode(rawText, stripHyphens = true) {
+      let text = rawText;
+
+      if (stripHyphens) {
+        // Remove soft hyphens (\u00AD) and mid-word hyphens across line wraps or glyphs
+        text = text.replace(/\u00AD/g, "");
+        text = text.replace(/([A-Za-z\[\]\\^_`{|}~¡-ÿ])-\s*\n?\s*([A-Za-z\[\]\\^_`{|}~¡-ÿ])/g, "$1$2");
+      }
+
+      let output = "";
+      let i = 0;
+
+      while (i < text.length) {
+        // Handle pre-base vowel signs (s = െ, t = േ, ss = ൈ)
+        if (PRE_BASE_SIGNS.has(text[i])) {
+          let vowelSign = "";
+          if (text[i] === "s" && text[i + 1] === "s") {
+            vowelSign = "ൈ";
+            i += 2;
+          } else {
+            vowelSign = text[i] === "s" ? "െ" : "േ";
+            i += 1;
+          }
+
+          // Extract the following consonant/conjunct cluster
+          let cluster = "";
+          let matched = false;
+          for (const key of LONG_KEYS) {
+            if (!PRE_BASE_SIGNS.has(key) && text.startsWith(key, i)) {
+              cluster += ASCII_TO_UNICODE_MAP[key];
+              i += key.length;
+              matched = true;
+              break;
+            }
+          }
+
+          if (!matched && i < text.length) {
+            cluster += text[i];
+            i += 1;
+          }
+
+          // Include post-consonant modifiers like ്യ (y), ്ര ({ / z), ്വ (|) before attaching vowel sign
+          while (i < text.length && ["y", "z", "{", "|", "}"].includes(text[i])) {
+            cluster += ASCII_TO_UNICODE_MAP[text[i]];
+            i += 1;
+          }
+
+          // Check for circumfix vowels: െ + ാ = ൊ, േ + ാ = ോ, െ + ൗ = ൌ
+          if (i < text.length && text[i] === "m") {
+            vowelSign = vowelSign === "െ" ? "ൊ" : "ോ";
+            i += 1;
+          } else if (i < text.length && text[i] === "u" && vowelSign === "െ") {
+            vowelSign = "ൌ";
+            i += 1;
+          }
+
+          output += cluster + vowelSign;
+          continue;
+        }
+
+        // Standard longest-match dictionary lookup
+        let found = false;
+        for (const key of LONG_KEYS) {
+          if (text.startsWith(key, i)) {
+            output += ASCII_TO_UNICODE_MAP[key];
+            i += key.length;
+            found = true;
+            break;
+          }
+        }
+
+        if (!found) {
+          output += text[i];
+          i += 1;
+        }
+      }
+
+      // Final Unicode normalization cleanup
+      output = output
+        .replace(/ൊ/g, "ൊ")
+        .replace(/ോ/g, "ോ")
+        .replace(/ൌ/g, "ൌ")
+        .replace(/ൻ്റ/g, "ന്റ")
+        .replace(/([അ-ഹളഴറ])\s*-\s*([അ-ഹളഴറ])/g, "$1$2");
+
+      return output;
+    }
+
+    // =========================================================================
+    // 2. MALAYALAM UNICODE -> PHONETIC MANGLISH TRANSLITERATOR
+    // =========================================================================
+    const VOWELS = {
+      "അ": "a", "ആ": "aa", "ഇ": "i", "ഈ": "ee", "ഉ": "u", "ഊ": "oo",
+      "ഋ": "ri", "എ": "e", "ഏ": "e", "ഐ": "ai", "ഒ": "o", "ഓ": "o", "ഔ": "au"
+    };
+
+    const VOWEL_SIGNS = {
+      "ാ": "aa", "ി": "i", "ീ": "ee", "ു": "u", "ൂ": "oo", "ൃ": "ri",
+      "െ": "e", "േ": "e", "ൈ": "ai", "ൊ": "o", "ോ": "o", "ൌ": "au", "ൗ": "au"
+    };
+
+    const CONSONANTS = {
+      "ക": "k", "ഖ": "kh", "ഗ": "g", "ഘ": "gh", "ങ": "ng",
+      "ച": "ch", "ഛ": "chh", "ജ": "j", "ഝ": "jh", "ഞ": "nj",
+      "ട": "t", "ഠ": "th", "ഡ": "d", "ഢ": "dh", "ണ": "n",
+      "ത": "th", "ഥ": "th", "ദ": "d", "ധ": "dh", "ന": "n",
+      "പ": "p", "ഫ": "ph", "ബ": "b", "ഭ": "bh", "മ": "m",
+      "യ": "y", "ര": "r", "ല": "l", "വ": "v", "ശ": "sh",
+      "ഷ": "sh", "സ": "s", "ഹ": "h", "ള": "l", "ഴ": "zh", "റ": "r"
+    };
+
+    const CHILLU = {
+      "ൺ": "n", "ൻ": "n", "ർ": "r", "ൽ": "l", "ൾ": "l", "ൿ": "k"
+    };
+
+    const LITURGICAL_OVERRIDES = {
+      "പിറവിത്തിരുനാൾ": "Piravithirunal",
+      "കർമക്രമം": "Karmakramam",
+      "കർമ്മക്രമം": "Karmakramam",
+      "കാർമി.": "Kaarmi.",
+      "കാർമ്മി.": "Kaarmi.",
+      "സമൂ.": "Samoo.",
+      "ശുശ്രൂ.": "Shushroo.",
+      "ഗായക.": "Gayaka.",
+      "ആമ്മേൻ": "Aammen",
+      "ഹല്ലേലുയ്യാ": "Halleluyyaa",
+      "മിശിഹാ": "Mishihaa",
+      "ഈശോ": "Eesho",
+      "ഉണ്ണീശോ": "Unneesho",
+      "ബെത്ലെഹെം": "Bethlehem",
+      "ബേത്ലേം": "Bethlem",
+      "യൗസേപ്പ്": "Yauseppu",
+      "മറിയം": "Mariyam",
+      "സ്ലീവാ": "Sleevaa",
+      "കുർബാന": "Kurbana",
+      "മദ്ബഹ": "Madbaha"
+    };
+
+    function transliterateMalayalamToManglish(malText) {
+      // Replace exact liturgical terms first for natural ecclesiastical spelling
+      let processed = malText;
+      for (const [mal, eng] of Object.entries(LITURGICAL_OVERRIDES)) {
+        processed = processed.split(mal).join(eng);
+      }
+
+      // Process token by token while preserving whitespace and punctuation
+      return processed.replace(/[\u0D00-\u0D7F]+/g, (word) => {
+        let res = "";
+        const chars = Array.from(word);
+
+        for (let i = 0; i < chars.length; i++) {
+          const ch = chars[i];
+          const next = chars[i + 1];
+
+          if (VOWELS[ch]) {
+            res += VOWELS[ch];
+          } else if (CHILLU[ch]) {
+            res += CHILLU[ch];
+          } else if (ch === "ം") {
+            res += "m";
+          } else if (ch === "ഃ") {
+            res += "h";
+          } else if (CONSONANTS[ch]) {
+            let base = CONSONANTS[ch];
+
+            // Handle ന്റ -> nta / nda
+            if (ch === "ന" && next === "്" && chars[i + 2] === "റ") {
+              base = "nt";
+              i += 2;
+            }
+            // Handle റ്റ -> tt
+            else if (ch === "റ" && next === "്" && chars[i + 2] === "റ") {
+              base = "tt";
+              i += 2;
+            }
+
+            const afterBase = chars[i + 1];
+
+            if (afterBase === "്") {
+              // Virama / Chandrakkala
+              const isWordEnd = i + 2 >= chars.length;
+              if (isWordEnd) {
+                // Word-final samvruthokaram adds a soft 'u' (e.g., അത് -> athu)
+                res += base + "u";
+              } else {
+                res += base;
+              }
+              i += 1;
+            } else if (VOWEL_SIGNS[afterBase]) {
+              res += base + VOWEL_SIGNS[afterBase];
+              i += 1;
+            } else {
+              // Inherent 'a' vowel
+              res += base + "a";
+            }
+          } else if (VOWEL_SIGNS[ch]) {
+            res += VOWEL_SIGNS[ch];
+          } else if (ch !== "്" && ch !== "\u200C" && ch !== "\u200D") {
+            res += ch;
+          }
+        }
+
+        // Clean up phonetic doubles (e.g., aa + a -> aa)
+        res = res.replace(/aaa+/g, "aa").replace(/eee+/g, "ee").replace(/ooo+/g, "oo");
+
+        // Capitalize first letter if it begins a line or sentence
+        return res;
+      });
+    }
+
+    // =========================================================================
+    // 3. PDF PARSER & FONT-AWARE EXTRACTOR
+    // =========================================================================
+    let currentPdfBuffer = null;
+    let currentFileName = "liturgy";
+
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const statusText = document.getElementById("statusText");
+    const fontBadge = document.getElementById("fontBadge");
+    const malayalamOutput = document.getElementById("malayalamOutput");
+    const manglishOutput = document.getElementById("manglishOutput");
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener("change", (e) => {
+      if (e.target.files.length) handleFile(e.target.files[0]);
+    });
+
+    document.getElementById("reprocessBtn").addEventListener("click", () => {
+      if (currentPdfBuffer) processPdf(currentPdfBuffer);
+    });
+
+    document.getElementById("retransliterateBtn").addEventListener("click", () => {
+      manglishOutput.value = transliterateMalayalamToManglish(malayalamOutput.value);
+    });
+
+    document.getElementById("copyManglishBtn").addEventListener("click", () => {
+      navigator.clipboard.writeText(manglishOutput.value);
+      statusText.textContent = "Copied Manglish text to clipboard!";
+    });
+
+    document.getElementById("downloadTxtBtn").addEventListener("click", () => {
+      downloadFile(manglishOutput.value, `${currentFileName}_manglish.txt`, "text/plain;charset=utf-8");
+    });
+
+    document.getElementById("downloadDocBtn").addEventListener("click", () => {
+      const htmlContent = `
+        <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'>
+        <head><meta charset='utf-8'><title>${currentFileName}</title></head>
+        <body style="font-family: Calibri, sans-serif; line-height: 1.5; white-space: pre-wrap;">${manglishOutput.value.replace(/</g, "&lt;")}</body>
+        </html>`;
+      downloadFile(htmlContent, `${currentFileName}_manglish.doc`, "application/msword");
+    });
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function handleFile(file) {
+      if (file.type !== "application/pdf") {
+        statusText.textContent = "Please upload a valid PDF file.";
+        return;
+      }
+      currentFileName = file.name.replace(/\.pdf$/i, "");
+      currentPdfBuffer = await file.arrayBuffer();
+      await processPdf(currentPdfBuffer);
+    }
+
+    function isLegacyMalayalamFont(fontName = "", sampleText = "") {
+      const lower = fontName.toLowerCase();
+      if (lower.includes("ml-tt") || lower.includes("karthika") || lower.includes("revathi") || lower.includes("ambili") || lower.includes("indulekha")) {
+        return true;
+      }
+      // Heuristic fallback if PDF subsets strip font names: detect dense ML-TT symbol patterns
+      if (/[¡-ÿ]/.test(sampleText) || /\\n|]n|IpÀ|Xn-cp/.test(sampleText)) {
+        return true;
+      }
+      return false;
+    }
+
+    async function processPdf(arrayBuffer) {
+      statusText.textContent = "Parsing PDF pages and inspecting font encodings...";
+      const stripWatermarks = document.getElementById("stripWatermarks").checked;
+      const stripHyphens = document.getElementById("stripHyphens").checked;
+
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
+      const totalPages = pdf.numPages;
+
+      const startInput = parseInt(document.getElementById("startPage").value, 10) || 1;
+      const endInput = parseInt(document.getElementById("endPage").value, 10) || totalPages;
+      const startPage = Math.max(1, Math.min(startInput, totalPages));
+      const endPage = Math.max(startPage, Math.min(endInput, totalPages));
+
+      const detectedFonts = new Set();
+      let fullMalayalamText = "";
+
+      for (let pageNum = startPage; pageNum <= endPage; pageNum++) {
+        statusText.textContent = `Processing page ${pageNum} of ${endPage}...`;
+        const page = await pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+        const styles = textContent.styles || {};
+
+        // Group text items by vertical Y coordinate to reconstruct lines accurately
+        const lines = [];
+        let currentLine = [];
+        let lastY = null;
+
+        for (const item of textContent.items) {
+          const str = item.str;
+          if (!str || !str.trim()) continue;
+
+          if (stripWatermarks && /syro\s*malabar\s*commission\s*for\s*liturgy/i.test(str)) {
+            continue;
+          }
+
+          const fontObj = styles[item.fontName] || {};
+          const fontFamily = fontObj.fontFamily || item.fontName || "";
+          detectedFonts.add(fontFamily);
+
+          const y = Math.round(item.transform[5]);
+          if (lastY !== null && Math.abs(y - lastY) > 4) {
+            lines.push(currentLine);
+            currentLine = [];
+          }
+          currentLine.push({ str, fontFamily, x: item.transform[4] });
+          lastY = y;
+        }
+        if (currentLine.length) lines.push(currentLine);
+
+        // Convert each line span-by-span based on font encoding
+        const pageLines = lines.map((lineSpans) => {
+          lineSpans.sort((a, b) => a.x - b.x);
+          return lineSpans
+            .map((span) => {
+              if (isLegacyMalayalamFont(span.fontFamily, span.str)) {
+                return convertLegacyAsciiToUnicode(span.str, stripHyphens);
+              }
+              return span.str;
+            })
+            .join(" ");
+        });
+
+        let pageText = pageLines.join("\n");
+
+        // Second pass across line breaks to rejoin words split across lines
+        if (stripHyphens) {
+          pageText = pageText.replace(/([\u0D00-\u0D7F])-\s*\n\s*([\u0D00-\u0D7F])/g, "$1$2");
+          pageText = pageText.replace(/([\u0D00-\u0D7F])-([\u0D00-\u0D7F])/g, "$1$2");
+        }
+
+        if (pageText.trim()) {
+          fullMalayalamText += `--- Page ${pageNum} ---\n${pageText.trim()}\n\n`;
+        }
+      }
+
+      malayalamOutput.value = fullMalayalamText.trim();
+      manglishOutput.value = transliterateMalayalamToManglish(malayalamOutput.value);
+
+      statusText.textContent = `Done! Processed pages ${startPage}–${endPage} of ${totalPages}.`;
+      fontBadge.textContent = `Fonts detected: ${Array.from(detectedFonts).slice(0, 3).join(", ")}`;
+
+      ["reprocessBtn", "retransliterateBtn", "copyManglishBtn", "downloadTxtBtn", "downloadDocBtn"].forEach(
+        (id) => (document.getElementById(id).disabled = false)
+      );
+    }
+  </script>
+</body>
+</html>
