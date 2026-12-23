@@ -169,6 +169,7 @@
 
     .status-bar .error { color: #dc2626; font-weight: 600; }
 
+    /* Continuous 2-Column Workspace */
     .workspace {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -201,7 +202,7 @@
 
     .pane textarea {
       width: 100%;
-      height: 500px;
+      height: 540px;
       border: none;
       padding: 14px;
       font-size: 0.95rem;
@@ -214,6 +215,87 @@
     #manglishOutput {
       font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
     }
+
+    /* Page-by-Page Side-by-Side Spread View */
+    .page-by-page-container {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .page-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .page-card-header {
+      padding: 8px 14px;
+      background: #f1f5f9;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .page-spread {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    @media (max-width: 860px) {
+      .page-spread { grid-template-columns: 1fr; }
+    }
+
+    .page-half {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .page-half:first-child {
+      border-right: 1px solid var(--border);
+    }
+
+    @media (max-width: 860px) {
+      .page-half:first-child {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
+    .page-half-label {
+      padding: 5px 12px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .page-half textarea {
+      width: 100%;
+      min-height: 460px;
+      border: none;
+      padding: 14px;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      resize: vertical;
+      outline: none;
+      font-family: "Noto Sans Malayalam", "Inter", system-ui, sans-serif;
+    }
+
+    .page-half textarea.manglish-page-box {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -242,21 +324,24 @@
     <div class="controls">
       <div class="options">
         <label>
-          <input type="checkbox" id="syncScroll" checked />
-          Sync scroll between columns
-        </label>
-
-        <label>
           <input type="checkbox" id="stripWatermarks" checked />
-          Strip commission watermarks
+          Strip watermarks
         </label>
         <label>
           <input type="checkbox" id="stripHyphens" checked />
-          Remove soft line-wrap hyphens
+          Remove soft hyphens
         </label>
         <label>
           <input type="checkbox" id="forceAllMalayalam" checked />
-          Convert all non-English body text
+          Convert all non-English text
+        </label>
+        <label>
+          <input type="checkbox" id="pageByPageView" />
+          Page-by-page side-by-side view
+        </label>
+        <label id="syncScrollLabel">
+          <input type="checkbox" id="syncScroll" checked />
+          Sync scroll
         </label>
         <div class="page-range">
           <span>Pages:</span>
@@ -279,7 +364,8 @@
       <span id="fontBadge"></span>
     </div>
 
-    <div class="workspace">
+    <!-- Continuous 2-Column View -->
+    <div class="workspace" id="continuousWorkspace">
       <div class="pane">
         <div class="pane-header">
           <span>Stage 1: Cleaned Malayalam Unicode (Editable)</span>
@@ -295,6 +381,9 @@
         <textarea id="manglishOutput" placeholder="Transliterated Manglish output will appear here..."></textarea>
       </div>
     </div>
+
+    <!-- Page-by-Page Side-by-Side View -->
+    <div class="page-by-page-container hidden" id="pageByPageContainer"></div>
   </div>
 
   <script type="module">
@@ -304,6 +393,12 @@
     const dropTitle = document.getElementById("dropTitle");
     const dropSubtitle = document.getElementById("dropSubtitle");
     const fontBadge = document.getElementById("fontBadge");
+
+    const continuousWorkspace = document.getElementById("continuousWorkspace");
+    const pageByPageContainer = document.getElementById("pageByPageContainer");
+    const pageByPageCheckbox = document.getElementById("pageByPageView");
+    const syncScrollCheckbox = document.getElementById("syncScroll");
+
     const malayalamOutput = document.getElementById("malayalamOutput");
     const manglishOutput = document.getElementById("manglishOutput");
     const rawPasteInput = document.getElementById("rawPasteInput");
@@ -311,6 +406,8 @@
     let pdfjsLib = null;
     let currentPdfBuffer = null;
     let currentFileName = "liturgy";
+    // Stores [{ pageNum, malayalam, manglish }]
+    let currentPagesData = [];
 
     // =========================================================================
     // 1. VERIFIED ML-TTKARTHIKA / ML-TTREVATHI -> MALAYALAM UNICODE MAP
@@ -566,7 +663,183 @@
     }
 
     // =========================================================================
-    // 3. EVENT LISTENERS (ATTACHED IMMEDIATELY)
+    // 3. BIDIRECTIONAL PROPORTIONAL SCROLL SYNC
+    // =========================================================================
+    let activeScrollSource = null;
+    let scrollReleaseTimer = null;
+
+    function attachSyncScroll(boxA, boxB) {
+      function sync(source, target) {
+        if (!syncScrollCheckbox.checked) return;
+        if (activeScrollSource && activeScrollSource !== source) return;
+
+        activeScrollSource = source;
+        const sourceMax = source.scrollHeight - source.clientHeight;
+        const targetMax = target.scrollHeight - target.clientHeight;
+
+        if (sourceMax > 0 && targetMax > 0) {
+          target.scrollTop = Math.round((source.scrollTop / sourceMax) * targetMax);
+        }
+
+        clearTimeout(scrollReleaseTimer);
+        scrollReleaseTimer = setTimeout(() => {
+          activeScrollSource = null;
+        }, 60);
+      }
+
+      boxA.addEventListener("scroll", () => sync(boxA, boxB));
+      boxB.addEventListener("scroll", () => sync(boxB, boxA));
+    }
+
+    attachSyncScroll(malayalamOutput, manglishOutput);
+
+    // =========================================================================
+    // 4. VIEW RENDERING (CONTINUOUS 2-COLUMN VS PAGE-BY-PAGE SIDE-BY-SIDE)
+    // =========================================================================
+    function syncCombinedFromPages() {
+      if (currentPagesData.length === 0) return;
+      if (currentPagesData.length === 1 && currentPagesData[0].pageNum === null) {
+        malayalamOutput.value = currentPagesData[0].malayalam;
+        manglishOutput.value = currentPagesData[0].manglish;
+      } else {
+        malayalamOutput.value = currentPagesData
+          .map((p) => `--- Page ${p.pageNum} ---\n${p.malayalam}`)
+          .join("\n\n");
+        manglishOutput.value = currentPagesData
+          .map((p) => `--- Page ${p.pageNum} ---\n${p.manglish}`)
+          .join("\n\n");
+      }
+    }
+
+    function parsePagesFromCombinedText() {
+      const malRaw = malayalamOutput.value.trim();
+      const manRaw = manglishOutput.value.trim();
+      if (!malRaw && !manRaw) {
+        currentPagesData = [];
+        return;
+      }
+
+      const pageHeaderRegex = /^---\s*Page\s+(\d+)\s*---\s*$/gm;
+      if (pageHeaderRegex.test(malRaw)) {
+        const malParts = malRaw.split(/^---\s*Page\s+(\d+)\s*---\s*$/gm);
+        const manParts = manRaw.split(/^---\s*Page\s+(\d+)\s*---\s*$/gm);
+        const pages = [];
+        for (let i = 1; i < malParts.length; i += 2) {
+          const pageNum = parseInt(malParts[i], 10);
+          const malText = (malParts[i + 1] || "").trim();
+          const manText = (manParts[i + 1] || transliterateMalayalamToManglish(malText)).trim();
+          pages.push({ pageNum, malayalam: malText, manglish: manText });
+        }
+        currentPagesData = pages;
+      } else {
+        currentPagesData = [
+          {
+            pageNum: null,
+            malayalam: malRaw,
+            manglish: manRaw || transliterateMalayalamToManglish(malRaw)
+          }
+        ];
+      }
+    }
+
+    function renderPageByPageCards() {
+      pageByPageContainer.innerHTML = "";
+      if (currentPagesData.length === 0) {
+        pageByPageContainer.innerHTML =
+          '<div class="pane" style="padding: 24px; color: var(--muted); text-align: center;">Upload a PDF or paste text to view pages side by side.</div>';
+        return;
+      }
+
+      currentPagesData.forEach((pageObj, idx) => {
+        const card = document.createElement("div");
+        card.className = "page-card";
+
+        const header = document.createElement("div");
+        header.className = "page-card-header";
+        const titleSpan = document.createElement("span");
+        titleSpan.textContent = pageObj.pageNum ? `Page ${pageObj.pageNum}` : "Document Text";
+
+        const updatePageBtn = document.createElement("button");
+        updatePageBtn.className = "secondary";
+        updatePageBtn.style.cssText = "padding: 3px 10px; font-size: 0.76rem;";
+        updatePageBtn.textContent = "Re-transliterate Page →";
+
+        header.appendChild(titleSpan);
+        header.appendChild(updatePageBtn);
+
+        const spread = document.createElement("div");
+        spread.className = "page-spread";
+
+        // Left half: Malayalam
+        const leftHalf = document.createElement("div");
+        leftHalf.className = "page-half";
+        const leftLabel = document.createElement("div");
+        leftLabel.className = "page-half-label";
+        leftLabel.textContent = "Malayalam Unicode";
+        const malBox = document.createElement("textarea");
+        malBox.value = pageObj.malayalam;
+        leftHalf.appendChild(leftLabel);
+        leftHalf.appendChild(malBox);
+
+        // Right half: Manglish
+        const rightHalf = document.createElement("div");
+        rightHalf.className = "page-half";
+        const rightLabel = document.createElement("div");
+        rightLabel.className = "page-half-label";
+        rightLabel.textContent = "Manglish Transliteration";
+        const manBox = document.createElement("textarea");
+        manBox.className = "manglish-page-box";
+        manBox.value = pageObj.manglish;
+        rightHalf.appendChild(rightLabel);
+        rightHalf.appendChild(manBox);
+
+        // Sync scroll within this page spread too
+        attachSyncScroll(malBox, manBox);
+
+        // Keep data synced on edits
+        malBox.addEventListener("input", () => {
+          currentPagesData[idx].malayalam = malBox.value;
+          syncCombinedFromPages();
+        });
+        manBox.addEventListener("input", () => {
+          currentPagesData[idx].manglish = manBox.value;
+          syncCombinedFromPages();
+        });
+        updatePageBtn.addEventListener("click", () => {
+          const updated = transliterateMalayalamToManglish(malBox.value);
+          manBox.value = updated;
+          currentPagesData[idx].manglish = updated;
+          syncCombinedFromPages();
+          statusText.textContent = pageObj.pageNum
+            ? `Updated Manglish for Page ${pageObj.pageNum}.`
+            : "Updated Manglish.";
+        });
+
+        spread.appendChild(leftHalf);
+        spread.appendChild(rightHalf);
+        card.appendChild(header);
+        card.appendChild(spread);
+        pageByPageContainer.appendChild(card);
+      });
+    }
+
+    function applyActiveViewMode() {
+      if (pageByPageCheckbox.checked) {
+        parsePagesFromCombinedText();
+        continuousWorkspace.classList.add("hidden");
+        pageByPageContainer.classList.remove("hidden");
+        renderPageByPageCards();
+      } else {
+        syncCombinedFromPages();
+        pageByPageContainer.classList.add("hidden");
+        continuousWorkspace.classList.remove("hidden");
+      }
+    }
+
+    pageByPageCheckbox.addEventListener("change", applyActiveViewMode);
+
+    // =========================================================================
+    // 5. EVENT LISTENERS & FILE HANDLERS
     // =========================================================================
     dropzone.addEventListener("click", () => fileInput.click());
     dropzone.addEventListener("dragover", (e) => {
@@ -601,8 +874,13 @@
         cleaned = cleaned.replace(/syro\s*malabar\s*commission\s*for\s*liturgy/gi, "");
       }
       const unicodeText = convertLegacyAsciiToUnicode(cleaned, stripHyphens);
+      const manglishText = transliterateMalayalamToManglish(unicodeText);
+
       malayalamOutput.value = unicodeText;
-      manglishOutput.value = transliterateMalayalamToManglish(unicodeText);
+      manglishOutput.value = manglishText;
+      parsePagesFromCombinedText();
+      applyActiveViewMode();
+
       statusText.textContent = "Converted pasted text!";
       enableActionButtons();
     });
@@ -613,6 +891,7 @@
 
     document.getElementById("retransliterateBtn").addEventListener("click", () => {
       manglishOutput.value = transliterateMalayalamToManglish(malayalamOutput.value);
+      parsePagesFromCombinedText();
       statusText.textContent = "Updated Manglish from edited Malayalam text.";
     });
 
@@ -713,7 +992,7 @@
       const endPage = Math.max(startPage, Math.min(endInput, totalPages));
 
       const detectedFonts = new Set();
-      let fullMalayalamText = "";
+      const extractedPages = [];
 
       for (let pageNum = startPage; pageNum <= endPage; pageNum++) {
         statusText.textContent = `Processing page ${pageNum} of ${endPage}...`;
@@ -769,58 +1048,33 @@
         }
 
         if (pageText.trim()) {
-          fullMalayalamText += `--- Page ${pageNum} ---\n${pageText.trim()}\n\n`;
+          const cleanMal = pageText.trim();
+          extractedPages.push({
+            pageNum,
+            malayalam: cleanMal,
+            manglish: transliterateMalayalamToManglish(cleanMal)
+          });
         }
       }
 
-      if (!fullMalayalamText.trim()) {
+      currentPagesData = extractedPages;
+
+      if (extractedPages.length === 0) {
         statusText.innerHTML = '<span class="error">No extractable text found.</span>';
+        malayalamOutput.value = "";
+        manglishOutput.value = "";
       } else {
         statusText.textContent = `Done! Processed pages ${startPage}–${endPage} of ${totalPages}.`;
+        syncCombinedFromPages();
       }
 
-      malayalamOutput.value = fullMalayalamText.trim();
-      manglishOutput.value = transliterateMalayalamToManglish(malayalamOutput.value);
+      applyActiveViewMode();
       fontBadge.textContent = `Fonts detected: ${Array.from(detectedFonts).slice(0, 3).join(", ")}`;
       enableActionButtons();
     }
-        // =========================================================================
-    // BIDIRECTIONAL PROPORTIONAL SCROLL SYNC
+
     // =========================================================================
-    const syncScrollCheckbox = document.getElementById("syncScroll");
-    let activeScrollSource = null;
-    let scrollReleaseTimer = null;
-
-    function syncTextareaScroll(source, target) {
-      if (!syncScrollCheckbox || !syncScrollCheckbox.checked) return;
-      if (activeScrollSource && activeScrollSource !== source) return;
-
-      activeScrollSource = source;
-
-      const sourceMax = source.scrollHeight - source.clientHeight;
-      const targetMax = target.scrollHeight - target.clientHeight;
-
-      if (sourceMax > 0 && targetMax > 0) {
-        const scrollRatio = source.scrollTop / sourceMax;
-        target.scrollTop = Math.round(scrollRatio * targetMax);
-      }
-
-      clearTimeout(scrollReleaseTimer);
-      scrollReleaseTimer = setTimeout(() => {
-        activeScrollSource = null;
-      }, 60);
-    }
-
-    malayalamOutput.addEventListener("scroll", () => {
-      syncTextareaScroll(malayalamOutput, manglishOutput);
-    });
-
-    manglishOutput.addEventListener("scroll", () => {
-      syncTextareaScroll(manglishOutput, malayalamOutput);
-    });
-    
-    // =========================================================================
-    // 4. LOAD PDF.JS MODULE LAST SO UI ALWAYS WORKS EVEN IF MODULE FAILS
+    // 6. LOAD PDF.JS MODULE LAST SO UI ALWAYS WORKS EVEN IF MODULE FAILS
     // =========================================================================
     if (window.location.protocol === "file:") {
       statusText.innerHTML =
