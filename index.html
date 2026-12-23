@@ -125,14 +125,16 @@
       user-select: none;
     }
 
-    .page-range { display: flex; align-items: center; gap: 6px; }
-    .page-range input {
-      width: 58px;
-      padding: 4px 6px;
+    select, .page-range input {
+      padding: 4px 8px;
       border: 1px solid var(--border);
       border-radius: 6px;
       font-size: 0.85rem;
+      background: #fff;
     }
+
+    .page-range { display: flex; align-items: center; gap: 6px; }
+    .page-range input { width: 58px; }
 
     .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -169,7 +171,6 @@
 
     .status-bar .error { color: #dc2626; font-weight: 600; }
 
-    /* Continuous 2-Column Workspace */
     .workspace {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -216,7 +217,6 @@
       font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
-    /* Page-by-Page Spread View (2-Column or 3-Column with Original PDF) */
     .page-by-page-container {
       display: flex;
       flex-direction: column;
@@ -267,18 +267,14 @@
       min-width: 0;
     }
 
-    .page-col:last-child {
-      border-right: none;
-    }
+    .page-col:last-child { border-right: none; }
 
     @media (max-width: 1100px) {
       .page-spread.three-col .page-col {
         border-right: none;
         border-bottom: 1px solid var(--border);
       }
-      .page-spread.three-col .page-col:last-child {
-        border-bottom: none;
-      }
+      .page-spread.three-col .page-col:last-child { border-bottom: none; }
     }
 
     .page-col-label {
@@ -338,14 +334,14 @@
   <div class="container">
     <header>
       <h1>Syro-Malabar Liturgy PDF → Manglish Transliterator</h1>
-      <p>Local PDF extraction &amp; verified Payyans ML-TT ASCII → Malayalam Unicode → Manglish converter.</p>
+      <p>Font-aware Payyans ML-TT ASCII → Malayalam Unicode → Manglish converter for Syro-Malabar liturgical PDFs.</p>
     </header>
 
     <div class="input-grid">
       <div class="dropzone" id="dropzone">
         <input type="file" id="fileInput" accept=".pdf,application/pdf" hidden />
         <strong id="dropTitle">Option A: Drop Liturgical PDF Here (or Click to Browse)</strong>
-        <span id="dropSubtitle">Uses local ./pdf.mjs &amp; ./pdf.worker.mjs</span>
+        <span id="dropSubtitle">Auto-detects ML-TTKarthika vs ML-TTRevathi per text span</span>
       </div>
 
       <div class="paste-box">
@@ -359,6 +355,14 @@
 
     <div class="controls">
       <div class="options">
+        <label>
+          <span>Font Layout:</span>
+          <select id="fontProfileSelect">
+            <option value="auto" selected>Auto-detect (Recommended)</option>
+            <option value="panchangam">Panchangam / Holy Week (h = വ)</option>
+            <option value="taksa">Taksa / Sacraments (e = വ)</option>
+          </select>
+        </label>
         <label>
           <input type="checkbox" id="stripWatermarks" checked />
           Strip watermarks
@@ -375,11 +379,11 @@
           <input type="checkbox" id="pageByPageView" checked />
           Page-by-page view
         </label>
-        <label id="showOriginalPdfLabel">
+        <label>
           <input type="checkbox" id="showOriginalPdf" checked />
-          Show original PDF page (3-column)
+          Show original PDF page
         </label>
-        <label id="syncScrollLabel">
+        <label>
           <input type="checkbox" id="syncScroll" checked />
           Sync scroll
         </label>
@@ -422,7 +426,7 @@
       </div>
     </div>
 
-    <!-- Page-by-Page Spread View (2-Column or 3-Column) -->
+    <!-- Page-by-Page Spread View -->
     <div class="page-by-page-container" id="pageByPageContainer"></div>
   </div>
 
@@ -433,6 +437,7 @@
     const dropTitle = document.getElementById("dropTitle");
     const dropSubtitle = document.getElementById("dropSubtitle");
     const fontBadge = document.getElementById("fontBadge");
+    const fontProfileSelect = document.getElementById("fontProfileSelect");
 
     const continuousWorkspace = document.getElementById("continuousWorkspace");
     const pageByPageContainer = document.getElementById("pageByPageContainer");
@@ -452,70 +457,119 @@
     let canvasObserver = null;
 
     // =========================================================================
-    // 1. VISUALLY VERIFIED SYRO-MALABAR ML-TT -> MALAYALAM UNICODE MAP
+    // 1. DUAL-PROFILE VERIFIED SYRO-MALABAR ML-TT -> MALAYALAM UNICODE MAPS
+    //    Profile A ("panchangam"): Panchangam 2026-27 & Holy Week 2025 (h=വ, e=റ)
+    //    Profile B ("taksa"): Raza Taksa, Sacraments & Betrothal (e=വ, h=റ)
     // =========================================================================
-    const ASCII_TO_UNICODE_MAP = {
+    const BASE_SHARED_MAP = {
       // Independent Vowels
       "A": "അ", "B": "ആ", "C": "ഇ", "Cu": "ഈ", "D": "ഉ", "Du": "ഊ",
       "E": "ഋ", "Eu": "ൠ", "F": "എ", "G": "ഏ", "sF": "ഐ",
       "H": "ഒ", "Hm": "ഓ", "Hu": "ഔ",
 
-      // Base Consonants
+      // Shared Base Consonants
       "I": "ക", "J": "ഖ", "K": "ഗ", "L": "ഘ", "M": "ങ",
       "N": "ച", "O": "ഛ", "P": "ജ", "Q": "ഝ", "R": "ഞ",
       "S": "ട", "T": "ഠ", "U": "ഡ", "V": "ഢ", "W": "ണ",
       "X": "ത", "Y": "ഥ", "Z": "ദ", "[": "ധ", "\\": "ന",
       "]": "പ", "^": "ഫ", "_": "ബ", "`": "ഭ", "a": "മ",
-      "b": "യ", "c": "ര", "d": "ല", "e": "വ", "f": "ള",
-      "g": "ഴ", "h": "റ", "i": "ശ", "j": "ഷ", "k": "സ", "l": "ഹ",
+      "b": "യ", "c": "ര", "d": "ല", "f": "ള", "g": "ഴ",
+      "i": "ശ", "j": "ഷ", "k": "സ", "l": "ഹ",
 
-      // Chillu Letters
-      "³": "ൻ", "Â": "ൽ", "ð": "ൽ", "Ä": "ൾ", "À": "ർ", "Á": "ർ",
-      "¬": "ൺ", "IÄ": "ൿ", "Ið": "ൿ",
+      // Shared Chillu Letters
+      "³": "ൻ", "≥": "ൻ", "Â": "ൽ", "ð": "ൽ", "¬": "ൽ",
+      "Ä": "ൾ", "ƒ": "ൾ", "À": "ർ", "Á": "ർ", "¿": "ർ",
+      "¬": "ൺ", "IÄ": "ൿ", "Ið": "ൿ", "I¬": "ൿ",
 
-      // Post-base Vowel Signs, Virama, Anusvara, Visarga
+      // Vowel Signs, Virama, Anusvara, Visarga
       "m": "ാ", "n": "ി", "o": "ീ", "p": "ു", "q": "ൂ", "r": "ൃ",
       "s": "െ", "t": "േ", "u": "ൗ", "v": "്", "w": "ം", "x": "ഃ",
-      "‚": "്",
+      "‚": "്", "v": "്",
 
-      // Geminate & Conjunct Ligatures (Koottaksharangal)
-      "¡": "ക്ക", "¢": "ക്ല", "£": "ക്ഷ", "¤": "ഗ്ഗ", "¥": "ഗ്ല",
+      // Shared Geminate & Conjunct Ligatures (Koottaksharangal)
+      "¡": "ക്ക", "°": "ക്ക", "¢": "ക്ല", "£": "ക്ഷ", "¤": "ഗ്ഗ", "¥": "ഗ്ല",
       "¦": "ങ്ക", "§": "ങ്ങ", "¨": "ച്ച", "©": "ഞ്ച", "ª": "ഞ്ഞ",
-      "«": "ട്ട", "­": "ണ്ട", "\u2212": "ണ്ട", "ï": "ണ്ട", "®": "ണ്ണ",
-      "¯": "ത്ത", "°": "ദ്ദ", "±": "ദ്ധ", "²": "ന്ന", "´": "ന്ത",
-      "µ": "ന്ദ", "¶": "ന്ന", "ó": "ന്ന", "·": "ന്മ", "ò": "ന്മ",
-      "¸": "പ്പ", "¹": "പ്ല", "º": "ബ്ബ", "»": "ബ്ല", "¼": "മ്പ",
-      "½": "മ്മ", "¾": "ശ്ച", "¿": "യ്യ",
-      "Ã": "ല്ല", "ñ": "ല്ല", "Å": "ള്ള",
+      "«": "ട്ട", "­": "ണ്ട", "\u2212": "ണ്ട", "ï": "ണ്ട", "≠": "ണ്ട",
+      "®": "ണ്ണ", "¯": "ത്ത", "±": "ദ്ധ", "²": "ന്ന", "¶": "ന്ന", "ó": "ന്ന", "∂": "ന്ന",
+      "·": "ന്മ", "ò": "ന്മ", "¸": "പ്പ", "¹": "പ്ല", "º": "ബ്ബ", "»": "ബ്ല",
+      "¼": "മ്പ", "º": "മ്പ", "½": "മ്മ", "∞": "മ്മ", "¾": "ശ്ച",
+      "Ã": "ല്ല", "ñ": "ല്ല", "≈": "ല്ല", "Å": "ള്ള", "≈": "ള്ള",
       "Æ": "ക്ല", "Ç": "ഗ്ല", "È": "പ്ല", "É": "ബ്ല", "Ê": "മ്ല",
       "Ë": "ശ്ല", "Ì": "ഗ്ദ", "Í": "ഗ്ന", "á": "ഗ്ന",
       "Î": "ച്ച", "Ï": "ച്ഛ", "Ð": "ജ്ജ", "Ö": "ജ്ജ",
       "Ñ": "ഝ", "Ò": "ജ്ഞ", "Ú": "ജ്ഞ",
       "Ó": "ട്ട", "Ô": "ഡ", "Õ": "ഢ", "×": "ത്ത", "Ø": "ദ്ദ",
       "Ù": "ദ്ധ", "Û": "ദ്ഭ", "Ü": "ന്ധ", "Ý": "ബ്ധ",
-      "Þ": "ഭ്ര", "ß": "മ്ര", "à": "ശ്ര", "â": "സ്ര", "ä": "റ്റ",
+      "Þ": "ഭ്ര", "ß": "മ്ര", "à": "ശ്ര", "â": "സ്ര", "ä": "റ്റ", "‰": "റ്റ",
       "å": "ഹ്ര", "æ": "ത്ര", "ç": "ദ്ര", "è": "പ്ര", "é": "ബ്ര",
       "ê": "ഗ്ര", "ë": "ക്ര", "ì": "ഫ്ര", "í": "വ്ര", "î": "സ്റ്റ",
       "ô": "സ്വ", "õ": "ഹ്ന", "ö": "ഹ്മ", "÷": "ഹ്യ", "ø": "ഹ്വ",
       "ù": "ക്ഷ്മ", "ú": "ക്ഷ്യ", "û": "ക്ഷ്വ", "ü": "ജ്വ", "ý": "ദ്വ",
-      "þ": "–",
-      "ÿ": "ത്വ", "μ": "ന്ദ",
+      "þ": "–", "ÿ": "ത്വ", "μ": "ന്ദ", "µ": "ന്ദ", "´": "ന്ത", "¥": "ന്ത",
+      "Ê": "സ്ഥ", "Ø": "സ്ഥ", "Ω": "മ്മ",
 
       // Post-base Subjoined Consonant Signs (Ya, Ra, Va)
       "y": "്യ", "z": "്ര", "{": "്ര", "|": "്വ", "}": "്ര", "~": "്വ"
     };
 
-    const PRE_BASE_SIGNS = new Set(["s", "t"]);
-    const LONG_KEYS = Object.keys(ASCII_TO_UNICODE_MAP).sort((a, b) => b.length - a.length);
+    // Profile A: Panchangam 2026-27 / Holy Week 2025 (h = വ, e = റ, ¿ = യ്യ)
+    const MAP_PANCHANGAM = {
+      ...BASE_SHARED_MAP,
+      "h": "വ",
+      "e": "റ",
+      "¿": "യ്യ",
+      "¬": "ൺ",
+      "°": "ദ്ദ"
+    };
 
-    function convertLegacyAsciiToUnicode(rawText, stripHyphens = true) {
+    // Profile B: Raza Taksa / Sacraments / Betrothal (e = വ, h = റ, ¿ = ർ)
+    const MAP_TAKSA = {
+      ...BASE_SHARED_MAP,
+      "e": "വ",
+      "h": "റ",
+      "¿": "ർ",
+      "¬": "ൽ",
+      "°": "ക്ക",
+      "®": "പ്പ",
+      "∏": "ണ്ണ",
+      "∑": "ത്ത",
+      "∫": "ദ്ധ",
+      "Ω": "മ്മ",
+      "√": "യ്യ"
+    };
+
+    const PRE_BASE_SIGNS = new Set(["s", "t"]);
+
+    function detectProfileFromFontAndText(fontFamily = "", sampleText = "") {
+      const manual = fontProfileSelect.value;
+      if (manual === "panchangam") return "panchangam";
+      if (manual === "taksa") return "taksa";
+
+      const lower = fontFamily.toLowerCase();
+      // ML-TTKarthika uses e=വ, h=റ (Taksa/Sacraments); ML-TTRevathi/Panchangam uses h=വ, e=റ
+      if (lower.includes("karthika")) return "taksa";
+      if (lower.includes("revathi") || lower.includes("ambili")) return "panchangam";
+
+      // Smart character-level heuristics if font name is generic (e.g. "g_d0_f2")
+      // MacRoman math symbols (∂, ≠, ∞, ≥, ≤, ≈) come from Taksa/Sacraments encoding
+      if (/[∂≠∞≥≤≈∏∑∫Ω√]/.test(sampleText)) return "taksa";
+      // Panchangam/Holy Week commonly uses 'h' for വ (e.g. hcn, hkn, hcp, hmw, hns, h¨v)
+      if (/\bh[cnompqrstuv]|\bZn-?hkw/.test(sampleText)) return "panchangam";
+
+      return "panchangam";
+    }
+
+    function convertLegacyAsciiToUnicode(rawText, stripHyphens = true, profile = "panchangam") {
+      const ACTIVE_MAP = profile === "taksa" ? MAP_TAKSA : MAP_PANCHANGAM;
+      const LONG_KEYS = Object.keys(ACTIVE_MAP).sort((a, b) => b.length - a.length);
+
       let text = rawText
         .replace(/\u2212/g, "­")
         .replace(/-\s*þ\s*/g, "–")
         .replace(/þ\s*-/g, "–");
 
       if (stripHyphens) {
-        text = text.replace(/([A-Za-z\[\]\\^_`{|}~¡-ÿ‚\u00AD])-\s*\n?\s*([A-Za-z\[\]\\^_`{|}~¡-ÿ‚\u00AD])/g, "$1$2");
+        text = text.replace(/([A-Za-z\[\]\\^_`{|}~¡-ÿ‚\u00AD∂≠∞≥≤≈∏∑∫Ω√])-\s*\n?\s*([A-Za-z\[\]\\^_`{|}~¡-ÿ‚\u00AD∂≠∞≥≤≈∏∑∫Ω√])/g, "$1$2");
       }
 
       let output = "";
@@ -542,7 +596,7 @@
           let matched = false;
           for (const key of LONG_KEYS) {
             if (!PRE_BASE_SIGNS.has(key) && text.startsWith(key, i)) {
-              cluster += ASCII_TO_UNICODE_MAP[key];
+              cluster += ACTIVE_MAP[key];
               i += key.length;
               matched = true;
               break;
@@ -557,7 +611,7 @@
           cluster += prefixRa;
 
           while (i < text.length && ["y", "z", "{", "|", "}"].includes(text[i])) {
-            cluster += ASCII_TO_UNICODE_MAP[text[i]];
+            cluster += ACTIVE_MAP[text[i]];
             i += 1;
           }
 
@@ -578,7 +632,7 @@
           let cluster = "";
           for (const key of LONG_KEYS) {
             if (!PRE_BASE_SIGNS.has(key) && text.startsWith(key, i)) {
-              cluster += ASCII_TO_UNICODE_MAP[key];
+              cluster += ACTIVE_MAP[key];
               i += key.length;
               break;
             }
@@ -590,7 +644,7 @@
         let found = false;
         for (const key of LONG_KEYS) {
           if (text.startsWith(key, i)) {
-            output += ASCII_TO_UNICODE_MAP[key];
+            output += ACTIVE_MAP[key];
             i += key.length;
             found = true;
             break;
@@ -721,7 +775,7 @@
     }
 
     // =========================================================================
-    // 3. MULTI-ELEMENT PROPORTIONAL SCROLL SYNC (PDF CANVAS + MAL + MANGLISH)
+    // 3. MULTI-ELEMENT PROPORTIONAL SCROLL SYNC
     // =========================================================================
     let activeScrollSource = null;
     let scrollReleaseTimer = null;
@@ -810,7 +864,7 @@
     }
 
     // =========================================================================
-    // 5. VIEW RENDERING (CONTINUOUS VS 2-COL PAGE VS 3-COL PDF+MAL+MANGLISH)
+    // 5. VIEW RENDERING (CONTINUOUS VS PAGE-BY-PAGE 3-COLUMN VIEW)
     // =========================================================================
     function syncCombinedFromPages() {
       if (currentPagesData.length === 0) return;
@@ -1009,7 +1063,7 @@
       }
     });
 
-    document.getElementById("convertPasteBtn").addEventListener("click", () => {
+    function runPasteConversion() {
       const raw = rawPasteInput.value;
       if (!raw.trim()) {
         statusText.innerHTML = '<span class="error">Paste some text into the box first.</span>';
@@ -1023,7 +1077,8 @@
       if (stripWatermarks) {
         cleaned = cleaned.replace(/syro\s*malabar\s*commission\s*for\s*liturgy/gi, "");
       }
-      const unicodeText = convertLegacyAsciiToUnicode(cleaned, stripHyphens);
+      const detectedProfile = detectProfileFromFontAndText("", cleaned);
+      const unicodeText = convertLegacyAsciiToUnicode(cleaned, stripHyphens, detectedProfile);
       const manglishText = transliterateMalayalamToManglish(unicodeText);
 
       malayalamOutput.value = unicodeText;
@@ -1031,8 +1086,18 @@
       parsePagesFromCombinedText();
       applyActiveViewMode();
 
-      statusText.textContent = "Converted pasted text!";
+      statusText.textContent = `Converted pasted text (${detectedProfile === "taksa" ? "Taksa/Karthika layout" : "Panchangam/Revathi layout"})!`;
       enableActionButtons();
+    }
+
+    document.getElementById("convertPasteBtn").addEventListener("click", runPasteConversion);
+
+    fontProfileSelect.addEventListener("change", () => {
+      if (currentPdfBuffer) {
+        processPdf(currentPdfBuffer);
+      } else if (rawPasteInput.value.trim()) {
+        runPasteConversion();
+      }
     });
 
     document.getElementById("reprocessBtn").addEventListener("click", () => {
@@ -1083,7 +1148,7 @@
       if (!file) return;
       if (!pdfjsLib) {
         statusText.innerHTML =
-          '<span class="error">PDF.js module did not load (check that you opened via http://localhost or GitHub Pages, not file://). Use Option B Paste in the meantime!</span>';
+          '<span class="error">PDF.js module did not load (open via http://localhost or GitHub Pages, not file://). Use Option B Paste in the meantime!</span>';
         return;
       }
       const isPdf = file.type === "application/pdf" || (file.name && file.name.toLowerCase().endsWith(".pdf"));
@@ -1115,7 +1180,7 @@
       if (lower.includes("ml-tt") || lower.includes("karthika") || lower.includes("revathi") || lower.includes("ambili") || lower.includes("indulekha")) {
         return true;
       }
-      if (/[¡-ÿ\\[\]{}|~^_‚\u00AD\u2212]/.test(trimmed)) {
+      if (/[¡-ÿ\\[\]{}|~^_‚\u00AD\u2212∂≠∞≥≤≈∏∑∫Ω√]/.test(trimmed)) {
         return true;
       }
       if (/times|arial|calibri|georgia|helvetica|garamond|cambria/i.test(lower)) {
@@ -1159,7 +1224,7 @@
           const str = item.str;
           if (!str || !str.trim()) continue;
 
-          // Skip 90-degree rotated margin month tabs in Panchangam PDFs
+          // Skip 90-degree rotated margin month tabs
           if (Array.isArray(item.transform) && Math.abs(item.transform[1]) > 0.1) {
             continue;
           }
@@ -1186,10 +1251,12 @@
 
         const pageLines = lines.map((lineSpans) => {
           lineSpans.sort((a, b) => a.x - b.x);
+          const fullLineText = lineSpans.map((s) => s.str).join("");
           return lineSpans
             .map((span) => {
               if (shouldConvertSpan(span.fontFamily, span.str, forceAll)) {
-                return convertLegacyAsciiToUnicode(span.str, stripHyphens);
+                const profile = detectProfileFromFontAndText(span.fontFamily, fullLineText);
+                return convertLegacyAsciiToUnicode(span.str, stripHyphens, profile);
               }
               return span.str;
             })
@@ -1230,7 +1297,7 @@
     }
 
     // =========================================================================
-    // 7. LOAD PDF.JS MODULE LAST SO UI ALWAYS WORKS EVEN IF MODULE FAILS
+    // 7. LOAD PDF.JS MODULE LAST SO UI ALWAYS WORKS
     // =========================================================================
     if (window.location.protocol === "file:") {
       statusText.innerHTML =
