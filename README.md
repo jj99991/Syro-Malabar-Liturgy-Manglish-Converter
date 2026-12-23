@@ -77,7 +77,7 @@ python -m http.server 8000
 
 ## Configuring Cleanup, Verification & Export
 
-1. **Font Layout Selector (`Auto-detect` default):** Automatically switches between **Panchangam / Holy Week** (`h` = `വ`, `e` = `റ`) and **Taksa / Sacraments** (`e` = `വ`, `h` = `റ`) character layouts, with a manual override if needed.
+1. **Font Layout Selector (`Auto-detect` default):** Automatically switches between **Panchangam / Holy Week — `ML-TTRevathi`** (`h` = `വ`, `e` = `റ`) and **Taksa / Sacraments — `ML-TTKarthika`** (`e` = `വ`, `h` = `റ`) character layouts, with a manual override if needed.
 2. **Cleanup Checkboxes:** Keep **Strip watermarks** and **Remove soft hyphens** checked to remove repeating `Syro Malabar Commission for Liturgy` watermarks and rejoin hyphenated words.
 3. **Page Range Filter (`Pages: Start to End`):** Optional filter to skip English decrees/front matter or trailing blank pages. Enter start and end page numbers and click **Apply**.
 4. **3-Column Verification & Editing:**
@@ -129,7 +129,7 @@ Legacy `ML-TT` fonts store pre-base vowel signs (`െ`, `േ`, `ൈ`) *before* t
 |                   PRE-PROCESSING & CLEANUP                             |
 |  - Strip recurring "Syro Malabar Commission for Liturgy" watermarks    |
 |  - Remove soft line-wrap hyphens & rejoin split words                  |
-|  - Auto-detect layout (Panchangam/Holy Week vs. Taksa/Sacraments)      |
+|  - Auto-detect font layout (ML-TTRevathi vs. ML-TTKarthika)            |
 +-------------------------------------+----------------------------------+
                                       |
                                       v
@@ -183,7 +183,7 @@ Verification of outputs is strictly limited to official PDFs published by the **
 
 Because different Commission publications were typeset across different years, computers, and DTP software versions, the underlying ASCII encoding varies between—and sometimes within—PDFs:
 
-- **Swapped Character Layouts:** Different books swap core consonants and chillus (for instance, `h` = `വ` and `e` = `റ` in the *Panchangam* and *Holy Week*, versus `e` = `വ` and `h` = `റ` in the *Taksa* and *Sacraments*).
+- **Swapped Character Layouts:** Different books swap core consonants and chillus (for instance, `h` = `വ` and `e` = `റ` in *Panchangam / Holy Week* (`ML-TTRevathi`), versus `e` = `വ` and `h` = `റ` in *Taksa / Sacraments* (`ML-TTKarthika`)).
 - **Cross-Platform Byte Shifts:** Windows vs. Mac exports shift high-ASCII symbols (`À` vs. `Á` for `ർ`, `ð` vs. `Â` for `ൽ`, `∂` vs. `¶` for `ന്ന`).
 - **Anonymized Font Metadata:** PDF exporters frequently strip readable font names like `ML-TTKarthika` into generic subset IDs (such as `g_d0_f2`), requiring character-pattern fallbacks.
 
