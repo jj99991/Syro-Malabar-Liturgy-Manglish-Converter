@@ -90,17 +90,6 @@ Legacy `ML-TT` fonts store pre-base vowel signs (`െ`, `േ`, `ൈ`) *before* t
    * Click **Copy Manglish** to copy the entire transliterated text to your clipboard.
    * Click **Download .TXT** to save a plain UTF-8 text file (`<filename>_manglish.txt`).
    * Click **Download .DOC** to save a formatted Microsoft Word-compatible document (`<filename>_manglish.doc`).
-
----
-
-## Deploying Your Own Copy on GitHub Pages
-
-1. Fork or clone this repository to your GitHub account.
-2. Ensure `index.html` is located in the root directory of your repository.
-3. Navigate to **Settings → Pages** in your GitHub repository.
-4. Under **Build and deployment**, set **Source** to **Deploy from a branch**, select the `main` branch and `/ (root)` folder, and click **Save**.
-5. Wait ~30 seconds for GitHub Actions to publish your site at `https://<your-username>.github.io/<repository-name>/`.
-
 ---
 
 ## Attributions & Resources Used
