@@ -294,50 +294,40 @@
 
   <script type="module">
     const statusText = document.getElementById("statusText");
-    let pdfjsLib = null;
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const dropTitle = document.getElementById("dropTitle");
+    const dropSubtitle = document.getElementById("dropSubtitle");
+    const fontBadge = document.getElementById("fontBadge");
+    const malayalamOutput = document.getElementById("malayalamOutput");
+    const manglishOutput = document.getElementById("manglishOutput");
+    const rawPasteInput = document.getElementById("rawPasteInput");
 
-    try {
-      pdfjsLib = await import("./pdf.mjs");
-      pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdf.worker.mjs";
-      statusText.textContent = "Ready. Drop a PDF or paste copied text to begin.";
-    } catch (err) {
-      console.error("Failed to load ./pdf.mjs:", err);
-      statusText.innerHTML =
-        '<span class="error">Could not load ./pdf.mjs (use GitHub Pages or python -m http.server, or Option B Paste right now).</span>';
-    }
+    let pdfjsLib = null;
+    let currentPdfBuffer = null;
+    let currentFileName = "liturgy";
 
     // =========================================================================
     // 1. VERIFIED ML-TTKARTHIKA / ML-TTREVATHI -> MALAYALAM UNICODE MAP
     // =========================================================================
     const ASCII_TO_UNICODE_MAP = {
-      // Independent Vowels
       "A": "അ", "B": "ആ", "C": "ഇ", "Cu": "ഈ", "D": "ഉ", "Du": "ഊ",
       "E": "ഋ", "Eu": "ൠ", "F": "എ", "G": "ഏ", "sF": "ഐ",
       "H": "ഒ", "Hm": "ഓ", "Hu": "ഔ",
 
-      // Base Consonants (Verified against Syro-Malabar 2025 Taksa PDF)
       "I": "ക", "J": "ഖ", "K": "ഗ", "L": "ഘ", "M": "ങ",
       "N": "ച", "O": "ഛ", "P": "ജ", "Q": "ഝ", "R": "ഞ",
       "S": "ട", "T": "ഠ", "U": "ഡ", "V": "ഢ", "W": "ണ",
       "X": "ത", "Y": "ഥ", "Z": "ദ", "[": "ധ", "\\": "ന",
       "]": "പ", "^": "ഫ", "_": "ബ", "`": "ഭ", "a": "മ",
-      "b": "യ", "c": "ര", "d": "റ", "e": "ല", "f": "വ",
-      "g": "ശ", "h": "സ", "i": "ശ", "j": "ഷ", "k": "ള",
-      "l": "ഴ",
+      "b": "യ", "c": "ര", "d": "റ", "e": "വ", "f": "ശ",
+      "g": "ഷ", "h": "സ", "i": "ഹ", "j": "ള", "k": "ഴ", "l": "ല",
 
-      // Note: Specific ML-TTKarthika consonant assignments verified from text:
-      // ]nd-hn-¯n-cp-\mÄ -> ] = പ, d = റ, e = വ, f = ശ, g = ഷ, h = സ, i = ഹ, j = ള, k = ഴ, l = ല
-      "d": "റ", "e": "വ", "f": "ശ", "g": "ഷ", "h": "സ", "i": "ഹ",
-      "j": "ള", "k": "ഴ", "l": "ല",
-
-      // Chillu Consonants
       "³": "ൻ", "Â": "ൽ", "Ä": "ൾ", "À": "ർ", "Á": "ർ", "¬": "ൺ", "IÄ": "ൿ",
 
-      // Dependent Vowel Signs & Modifiers
       "m": "ാ", "n": "ി", "o": "ീ", "p": "ു", "q": "ൂ", "r": "ൃ",
       "s": "െ", "t": "േ", "u": "ൗ", "v": "്", "w": "ം", "x": "ഃ",
 
-      // Geminate & Conjunct Ligatures (Koottaksharangal)
       "¡": "ക്ക", "¢": "ക്ല", "£": "ഗ്ഗ", "¤": "ഗ്ല", "¥": "ങ്ങ", "§": "ങ്ങ",
       "¨": "ച്ച", "©": "ഞ്ച", "ª": "ഞ്ഞ", "«": "ട്ട", "­": "ണ്ട", "®": "ണ്ണ",
       "¯": "ത്ത", "°": "ദ്ദ", "±": "ദ്ധ", "²": "ന്ന", "´": "ന്ത", "µ": "ന്ദ",
@@ -355,7 +345,6 @@
       "ø": "ഹ്വ", "ù": "ക്ഷ്മ", "ú": "ക്ഷ്യ", "û": "ക്ഷ്വ", "ü": "ജ്വ", "ý": "ദ്വ",
       "þ": "ത്വ", "ÿ": "ന്മ", "¦": "ങ്ക", "μ": "ന്ദ",
 
-      // Post-base consonant signs (Ya, Ra, Va)
       "y": "്യ", "z": "്ര", "{": "്ര", "|": "്വ", "}": "്ര", "~": "്വ"
     };
 
@@ -374,7 +363,6 @@
       let i = 0;
 
       while (i < text.length) {
-        // Pre-base vowel signs: s (െ), t (േ), ss (ൈ)
         if (PRE_BASE_SIGNS.has(text[i])) {
           let vowelSign = "";
           if (text[i] === "s" && text[i + 1] === "s") {
@@ -385,7 +373,6 @@
             i += 1;
           }
 
-          // Pre-base '്ര' ({ / z / }) directly after s or t
           let prefixRa = "";
           if (i < text.length && ["{", "z", "}"].includes(text[i])) {
             prefixRa = "്ര";
@@ -415,7 +402,6 @@
             i += 1;
           }
 
-          // Circumfix right-hand vowel signs (m -> ാ, u -> ൗ)
           if (i < text.length && text[i] === "m") {
             vowelSign = vowelSign === "െ" ? "ൊ" : "ോ";
             i += 1;
@@ -428,7 +414,6 @@
           continue;
         }
 
-        // Standalone pre-base '്ര' ({ / z / }) before consonant
         if (["{", "z", "}"].includes(text[i]) && i + 1 < text.length) {
           i += 1;
           let cluster = "";
@@ -556,11 +541,7 @@
 
             if (afterBase === "്") {
               const isWordEnd = i + 2 >= chars.length;
-              if (isWordEnd) {
-                res += base + "u";
-              } else {
-                res += base;
-              }
+              res += isWordEnd ? base + "u" : base;
               i += 1;
             } else if (VOWEL_SIGNS[afterBase]) {
               res += base + VOWEL_SIGNS[afterBase];
@@ -575,26 +556,13 @@
           }
         }
 
-        res = res.replace(/aaa+/g, "aa").replace(/eee+/g, "ee").replace(/ooo+/g, "oo");
-        return res;
+        return res.replace(/aaa+/g, "aa").replace(/eee+/g, "ee").replace(/ooo+/g, "oo");
       });
     }
 
     // =========================================================================
-    // 3. PDF PARSER WITH FIXED TRANSFORM COORDINATES & FONT DETECTION
+    // 3. EVENT LISTENERS (ATTACHED IMMEDIATELY)
     // =========================================================================
-    let currentPdfBuffer = null;
-    let currentFileName = "liturgy";
-
-    const dropzone = document.getElementById("dropzone");
-    const fileInput = document.getElementById("fileInput");
-    const dropTitle = document.getElementById("dropTitle");
-    const dropSubtitle = document.getElementById("dropSubtitle");
-    const fontBadge = document.getElementById("fontBadge");
-    const malayalamOutput = document.getElementById("malayalamOutput");
-    const manglishOutput = document.getElementById("manglishOutput");
-    const rawPasteInput = document.getElementById("rawPasteInput");
-
     dropzone.addEventListener("click", () => fileInput.click());
     dropzone.addEventListener("dragover", (e) => {
       e.preventDefault();
@@ -605,12 +573,12 @@
       e.preventDefault();
       dropzone.classList.remove("dragover");
       if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-        handleFile(e.dataTransfer.files);
+        handleFile(e.dataTransfer.files[0]);
       }
     });
     fileInput.addEventListener("change", (e) => {
       if (e.target.files && e.target.files.length > 0) {
-        handleFile(e.target.files);
+        handleFile(e.target.files[0]);
       }
     });
 
@@ -678,11 +646,13 @@
     }
 
     async function handleFile(file) {
+      if (!file) return;
       if (!pdfjsLib) {
-        statusText.innerHTML = '<span class="error">PDF.js module did not load. Host on GitHub Pages / localhost, or use Option B (Paste)!</span>';
+        statusText.innerHTML =
+          '<span class="error">PDF.js module did not load (check that you opened via http://localhost or GitHub Pages, not file://). Use Option B Paste in the meantime!</span>';
         return;
       }
-      const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+      const isPdf = file.type === "application/pdf" || (file.name && file.name.toLowerCase().endsWith(".pdf"));
       if (!isPdf) {
         statusText.innerHTML = '<span class="error">Please select a valid .PDF file.</span>';
         return;
@@ -701,32 +671,22 @@
       }
     }
 
-    // Detects genuine English sentences/numbers vs legacy ML-TT ASCII Malayalam
     function shouldConvertSpan(fontName = "", sampleText = "", forceAll = true) {
       const trimmed = sampleText.trim();
       if (!trimmed) return false;
-
-      // Pure numbers, punctuation, or Roman numerals (I, II, III, iv, vi, vii)
       if (/^[\d\s.,:;()\-–—"'!?/\\[\]+*]+$/.test(trimmed)) return false;
       if (/^(I|II|III|IV|V|VI|VII|VIII|IX|X|iv|v|vi|vii)$/i.test(trimmed)) return false;
 
-      // Explicit legacy Malayalam font metadata
       const lower = fontName.toLowerCase();
       if (lower.includes("ml-tt") || lower.includes("karthika") || lower.includes("revathi") || lower.includes("ambili") || lower.includes("indulekha")) {
         return true;
       }
-
-      // Extended Latin / symbols characteristic of ML-TT encoding
       if (/[¡-ÿ\\[\]{}|~^_`]/.test(trimmed)) {
         return true;
       }
-
-      // If font is clearly a standard Latin font (Times, Arial, Calibri, Georgia), keep as English
       if (/times|arial|calibri|georgia|helvetica|garamond|cambria/i.test(lower)) {
         return false;
       }
-
-      // Otherwise, convert short liturgical tokens like "k-aq.", "Km-b-I.", "hN\"
       return forceAll;
     }
 
@@ -772,9 +732,8 @@
           const fontFamily = fontObj.fontFamily || item.fontName || "";
           detectedFonts.add(fontFamily);
 
-          // Fix: Use transform[5] for Y coordinate and transform[4] for X coordinate
-          const x = Array.isArray(item.transform) ? item.transform : 0;
-          const y = Array.isArray(item.transform) ? Math.round(item.transform) : 0;
+          const x = Array.isArray(item.transform) ? item.transform[4] : 0;
+          const y = Array.isArray(item.transform) ? Math.round(item.transform[5]) : 0;
 
           if (lastY !== null && Math.abs(y - lastY) > 4) {
             lines.push(currentLine);
@@ -819,6 +778,23 @@
       manglishOutput.value = transliterateMalayalamToManglish(malayalamOutput.value);
       fontBadge.textContent = `Fonts detected: ${Array.from(detectedFonts).slice(0, 3).join(", ")}`;
       enableActionButtons();
+    }
+
+    // =========================================================================
+    // 4. LOAD PDF.JS MODULE LAST SO UI ALWAYS WORKS EVEN IF MODULE FAILS
+    // =========================================================================
+    if (window.location.protocol === "file:") {
+      statusText.innerHTML =
+        '<span class="error">Opened via file:// — browsers block local .mjs modules here. Run "python -m http.server 8000" or open on GitHub Pages (or use Option B Paste right now).</span>';
+    } else {
+      try {
+        pdfjsLib = await import("./pdf.mjs");
+        pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdf.worker.mjs";
+        statusText.textContent = "Ready. Drop a PDF or paste copied text to begin.";
+      } catch (err) {
+        console.error("Failed to load ./pdf.mjs:", err);
+        statusText.innerHTML = `<span class="error">Could not load ./pdf.mjs (${err.message}). Make sure pdf.mjs and pdf.worker.mjs are in the same folder.</span>`;
+      }
     }
   </script>
 </body>
