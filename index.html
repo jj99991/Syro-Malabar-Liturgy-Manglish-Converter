@@ -242,6 +242,11 @@
     <div class="controls">
       <div class="options">
         <label>
+          <input type="checkbox" id="syncScroll" checked />
+          Sync scroll between columns
+        </label>
+
+        <label>
           <input type="checkbox" id="stripWatermarks" checked />
           Strip commission watermarks
         </label>
@@ -779,7 +784,41 @@
       fontBadge.textContent = `Fonts detected: ${Array.from(detectedFonts).slice(0, 3).join(", ")}`;
       enableActionButtons();
     }
+        // =========================================================================
+    // BIDIRECTIONAL PROPORTIONAL SCROLL SYNC
+    // =========================================================================
+    const syncScrollCheckbox = document.getElementById("syncScroll");
+    let activeScrollSource = null;
+    let scrollReleaseTimer = null;
 
+    function syncTextareaScroll(source, target) {
+      if (!syncScrollCheckbox || !syncScrollCheckbox.checked) return;
+      if (activeScrollSource && activeScrollSource !== source) return;
+
+      activeScrollSource = source;
+
+      const sourceMax = source.scrollHeight - source.clientHeight;
+      const targetMax = target.scrollHeight - target.clientHeight;
+
+      if (sourceMax > 0 && targetMax > 0) {
+        const scrollRatio = source.scrollTop / sourceMax;
+        target.scrollTop = Math.round(scrollRatio * targetMax);
+      }
+
+      clearTimeout(scrollReleaseTimer);
+      scrollReleaseTimer = setTimeout(() => {
+        activeScrollSource = null;
+      }, 60);
+    }
+
+    malayalamOutput.addEventListener("scroll", () => {
+      syncTextareaScroll(malayalamOutput, manglishOutput);
+    });
+
+    manglishOutput.addEventListener("scroll", () => {
+      syncTextareaScroll(manglishOutput, malayalamOutput);
+    });
+    
     // =========================================================================
     // 4. LOAD PDF.JS MODULE LAST SO UI ALWAYS WORKS EVEN IF MODULE FAILS
     // =========================================================================
