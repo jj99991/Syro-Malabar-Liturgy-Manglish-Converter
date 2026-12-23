@@ -1,6 +1,7 @@
 Syro-Malabar Liturgy PDF → Manglish Transliterator
 
 🌐 Live Web App (No Setup Required): https://jj99991.github.io/Syro-Malabar-Liturgy-Manglish-Converter/
+
 A 100% client-side static web application designed to convert official Malayalam liturgical PDFs published by the Syro-Malabar Major Archiepiscopal Commission for Liturgy (syromalabarliturgy.org) from legacy ASCII font encodings (such as ML-TTKarthika and ML-TTRevathi) into clean Malayalam Unicode (U+0D00–U+0D7F) and phonetic Manglish (Malayalam written in the English alphabet).
 
 Disclaimer & Terms of Personal Use
