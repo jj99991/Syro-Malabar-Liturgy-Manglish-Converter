@@ -793,957 +793,962 @@
       return "panchangam";
     }
 
-      function convertLegacyAsciiToUnicode(rawText, stripHyphens = true, profile = "panchangam", fontFamily = "") {
-        const fallbackMap = profile === "taksa" ? MAP_TAKSA : MAP_PANCHANGAM;
-        const mapKey = pickExternalMapKey(fontFamily, profile);
-        const extMap = externalMaps[mapKey];
-        const ACTIVE_MAP = extMap ? { ...fallbackMap, ...extMap } : fallbackMap;
-        const LONG_KEYS = Object.keys(ACTIVE_MAP).sort((a, b) => b.length - a.length);
+    function convertLegacyAsciiToUnicode(rawText, stripHyphens = true, profile = "panchangam", fontFamily = "") {
+      const fallbackMap = profile === "taksa" ? MAP_TAKSA : MAP_PANCHANGAM;
+      const mapKey = pickExternalMapKey(fontFamily, profile);
+      const extMap = externalMaps[mapKey];
+      const ACTIVE_MAP = extMap ? { ...fallbackMap, ...extMap } : fallbackMap;
+      const LONG_KEYS = Object.keys(ACTIVE_MAP).sort((a, b) => b.length - a.length);
 
-        let text = rawText
-          .replace(/\u2212/g, "­")
-          .replace(/-\s*þ\s*/g, "–")
-          .replace(/þ\s*-/g, "–");
+      let text = rawText
+        .replace(/\u2212/g, "­")
+        .replace(/-\s*þ\s*/g, "–")
+        .replace(/þ\s*-/g, "–");
 
-        if (stripHyphens) {
-          text = text.replace(/([A-Za-z\[\]\\^_`{|}~¡-ÿ‚\u00AD∂≠∞≥≤≈∏∑∫Ω√])-\s*\n?\s*([A-Za-z\[\]\\^_`{|}~¡-ÿ‚\u00AD∂≠∞≥≤≈∏∑∫Ω√])/g, "$1$2");
-        }
+      if (stripHyphens) {
+        text = text.replace(/([A-Za-z\[\]\\^_`{|}~¡-ÿ‚\u00AD∂≠∞≥≤≈∏∑∫Ω√])-\s*\n?\s*([A-Za-z\[\]\\^_`{|}~¡-ÿ‚\u00AD∂≠∞≥≤≈∏∑∫Ω√])/g, "$1$2");
+      }
 
-        let output = "";
-        let i = 0;
+      let output = "";
+      let i = 0;
 
-        while (i < text.length) {
-          if (PRE_BASE_SIGNS.has(text[i])) {
-            let vowelSign = "";
-            if (text[i] === "s" && text[i + 1] === "s") {
-              vowelSign = "ൈ";
-              i += 2;
-            } else {
-              vowelSign = text[i] === "s" ? "െ" : "േ";
-              i += 1;
-            }
-
-            let prefixRa = "";
-            if (i < text.length && ["{", "z", "}"].includes(text[i])) {
-              prefixRa = "്ര";
-              i += 1;
-            }
-
-            let cluster = "";
-            let matched = false;
-            for (const key of LONG_KEYS) {
-              if (!PRE_BASE_SIGNS.has(key) && text.startsWith(key, i)) {
-                cluster += ACTIVE_MAP[key];
-                i += key.length;
-                matched = true;
-                break;
-              }
-            }
-
-            if (!matched && i < text.length) {
-              cluster += text[i];
-              i += 1;
-            }
-
-            cluster += prefixRa;
-
-            while (i < text.length && ["y", "z", "{", "|", "}"].includes(text[i])) {
-              cluster += ACTIVE_MAP[text[i]];
-              i += 1;
-            }
-
-            if (i < text.length && text[i] === "m") {
-              vowelSign = vowelSign === "െ" ? "ൊ" : "ോ";
-              i += 1;
-            } else if (i < text.length && text[i] === "u" && vowelSign === "െ") {
-              vowelSign = "ൌ";
-              i += 1;
-            }
-
-            output += cluster + vowelSign;
-            continue;
-          }
-
-          if (["{", "z", "}"].includes(text[i]) && i + 1 < text.length) {
+      while (i < text.length) {
+        if (PRE_BASE_SIGNS.has(text[i])) {
+          let vowelSign = "";
+          if (text[i] === "s" && text[i + 1] === "s") {
+            vowelSign = "ൈ";
+            i += 2;
+          } else {
+            vowelSign = text[i] === "s" ? "െ" : "േ";
             i += 1;
-            let cluster = "";
-            for (const key of LONG_KEYS) {
-              if (!PRE_BASE_SIGNS.has(key) && text.startsWith(key, i)) {
-                cluster += ACTIVE_MAP[key];
-                i += key.length;
-                break;
-              }
-            }
-            output += cluster + "്ര";
-            continue;
           }
 
-          let found = false;
+          let prefixRa = "";
+          if (i < text.length && ["{", "z", "}"].includes(text[i])) {
+            prefixRa = "്ര";
+            i += 1;
+          }
+
+          let cluster = "";
+          let matched = false;
           for (const key of LONG_KEYS) {
-            if (text.startsWith(key, i)) {
-              output += ACTIVE_MAP[key];
+            if (!PRE_BASE_SIGNS.has(key) && text.startsWith(key, i)) {
+              cluster += ACTIVE_MAP[key];
               i += key.length;
-              found = true;
+              matched = true;
               break;
             }
           }
 
-          if (!found) {
-            output += text[i];
+          if (!matched && i < text.length) {
+            cluster += text[i];
             i += 1;
           }
-        }
 
-        output = output
-          .replace(/ൊ/g, "ൊ")
-          .replace(/ോ/g, "ോ")
-          .replace(/ൌ/g, "ൌ")
-          .replace(/ൻ്റ/g, "ന്റ")
-          .replace(/ൻ്യ/g, "ന്യ")
-          .replace(/([അ-ഹളഴറ])\s*-\s*([അ-ഹളഴറ])/g, "$1$2");
+          cluster += prefixRa;
 
-        return output;
-      }
-
-      // =========================================================================
-      // 2. MALAYALAM UNICODE -> PHONETIC MANGLISH TRANSLITERATOR
-      // =========================================================================
-      const VOWELS = {
-        "അ": "a", "ആ": "aa", "ഇ": "i", "ഈ": "ee", "ഉ": "u", "ഊ": "oo",
-        "ഋ": "ri", "എ": "e", "ഏ": "e", "ഐ": "ai", "ഒ": "o", "ഓ": "o", "ഔ": "au"
-      };
-
-      const VOWEL_SIGNS = {
-        "ാ": "aa", "ി": "i", "ീ": "ee", "ു": "u", "ൂ": "oo", "ൃ": "ri",
-        "െ": "e", "േ": "e", "ൈ": "ai", "ൊ": "o", "ോ": "o", "ൌ": "au", "ൗ": "au"
-      };
-
-      const CONSONANTS = {
-        "ക": "k", "ഖ": "kh", "ഗ": "g", "ഘ": "gh", "ങ": "ng",
-        "ച": "ch", "ഛ": "chh", "ജ": "j", "ഝ": "jh", "ഞ": "nj",
-        "ട": "t", "ഠ": "th", "ഡ": "d", "ഢ": "dh", "ണ": "n",
-        "ത": "th", "ഥ": "th", "ദ": "d", "ധ": "dh", "ന": "n",
-        "പ": "p", "ഫ": "ph", "ബ": "b", "ഭ": "bh", "മ": "m",
-        "യ": "y", "ര": "r", "ല": "l", "വ": "v", "ശ": "sh",
-        "ഷ": "sh", "സ": "s", "ഹ": "h", "ള": "l", "ഴ": "zh", "റ": "r"
-      };
-
-      const CHILLU = {
-        "ൺ": "n", "ൻ": "n", "ർ": "r", "ൽ": "l", "ൾ": "l", "ൿ": "k"
-      };
-
-      const LITURGICAL_OVERRIDES = {
-        "പിറവിത്തിരുനാൾ": "Piravithirunal",
-        "കർമക്രമം": "Karmakramam",
-        "കർമ്മക്രമം": "Karmakramam",
-        "കാർമി.": "Kaarmi.",
-        "കാർമ്മി.": "Kaarmi.",
-        "സമൂ.": "Samoo.",
-        "ശുശ്രൂ.": "Shushroo.",
-        "ഗായക.": "Gayaka.",
-        "ആമ്മേൻ": "Aammen",
-        "ഹല്ലേലുയ്യാ": "Halleluyyaa",
-        "മിശിഹാ": "Mishihaa",
-        "ഈശോ": "Eesho",
-        "ഉണ്ണീശോ": "Unneesho",
-        "ബെത്ലെഹെം": "Bethlehem",
-        "ബേത്ലേം": "Bethlem",
-        "യൗസേപ്പ്": "Yauseppu",
-        "മറിയം": "Mariyam",
-        "സ്ലീവാ": "Sleevaa",
-        "കുർബാന": "Kurbana",
-        "മദ്ബഹ": "Madbaha"
-      };
-
-      function transliterateMalayalamToManglish(malText) {
-        let processed = malText;
-        for (const [mal, eng] of Object.entries(LITURGICAL_OVERRIDES)) {
-          processed = processed.split(mal).join(eng);
-        }
-
-        return processed.replace(/[\u0D00-\u0D7F]+/g, (word) => {
-          let res = "";
-          const chars = Array.from(word);
-
-          for (let i = 0; i < chars.length; i++) {
-            const ch = chars[i];
-            const next = chars[i + 1];
-
-            if (VOWELS[ch]) {
-              res += VOWELS[ch];
-            } else if (CHILLU[ch]) {
-              res += CHILLU[ch];
-            } else if (ch === "ം") {
-              res += "m";
-            } else if (ch === "ഃ") {
-              res += "h";
-            } else if (CONSONANTS[ch]) {
-              let base = CONSONANTS[ch];
-
-              if (ch === "ന" && next === "്" && chars[i + 2] === "റ") {
-                base = "nt";
-                i += 2;
-              } else if (ch === "റ" && next === "്" && chars[i + 2] === "റ") {
-                base = "tt";
-                i += 2;
-              }
-
-              const afterBase = chars[i + 1];
-
-              if (afterBase === "്") {
-                const isWordEnd = i + 2 >= chars.length;
-                res += isWordEnd ? base + "u" : base;
-                i += 1;
-              } else if (VOWEL_SIGNS[afterBase]) {
-                res += base + VOWEL_SIGNS[afterBase];
-                i += 1;
-              } else {
-                res += base + "a";
-              }
-            } else if (VOWEL_SIGNS[ch]) {
-              res += VOWEL_SIGNS[ch];
-            } else if (ch !== "്" && ch !== "\u200C" && ch !== "\u200D") {
-              res += ch;
-            }
+          while (i < text.length && ["y", "z", "{", "|", "}"].includes(text[i])) {
+            cluster += ACTIVE_MAP[text[i]];
+            i += 1;
           }
 
-          return res.replace(/aaa+/g, "aa").replace(/eee+/g, "ee").replace(/ooo+/g, "oo");
-        });
-      }
+          if (i < text.length && text[i] === "m") {
+            vowelSign = vowelSign === "െ" ? "ൊ" : "ോ";
+            i += 1;
+          } else if (i < text.length && text[i] === "u" && vowelSign === "െ") {
+            vowelSign = "ൌ";
+            i += 1;
+          }
 
-      // =========================================================================
-      // 3. MULTI-ELEMENT PROPORTIONAL SCROLL SYNC
-      // =========================================================================
-      let activeScrollSource = null;
-      let scrollReleaseTimer = null;
+          output += cluster + vowelSign;
+          continue;
+        }
 
-      function attachGroupSyncScroll(elements) {
-        const validElements = elements.filter(Boolean);
-        validElements.forEach((source) => {
-          source.addEventListener("scroll", () => {
-            if (!syncScrollCheckbox.checked) return;
-            if (activeScrollSource && activeScrollSource !== source) return;
-
-            activeScrollSource = source;
-            const sourceMax = source.scrollHeight - source.clientHeight;
-
-            if (sourceMax > 0) {
-              const ratio = source.scrollTop / sourceMax;
-              validElements.forEach((target) => {
-                if (target !== source) {
-                  const targetMax = target.scrollHeight - target.clientHeight;
-                  if (targetMax > 0) {
-                    target.scrollTop = Math.round(ratio * targetMax);
-                  }
-                }
-              });
+        if (["{", "z", "}"].includes(text[i]) && i + 1 < text.length) {
+          i += 1;
+          let cluster = "";
+          for (const key of LONG_KEYS) {
+            if (!PRE_BASE_SIGNS.has(key) && text.startsWith(key, i)) {
+              cluster += ACTIVE_MAP[key];
+              i += key.length;
+              break;
             }
+          }
+          output += cluster + "്ര";
+          continue;
+        }
 
-            clearTimeout(scrollReleaseTimer);
-            scrollReleaseTimer = setTimeout(() => {
-              activeScrollSource = null;
-            }, 60);
-          });
-        });
-      }
+        let found = false;
+        for (const key of LONG_KEYS) {
+          if (text.startsWith(key, i)) {
+            output += ACTIVE_MAP[key];
+            i += key.length;
+            found = true;
+            break;
+          }
+        }
 
-      attachGroupSyncScroll([malayalamOutput, manglishOutput]);
-
-      // =========================================================================
-      // 4. LAZY PDF PAGE CANVAS RENDERER
-      // =========================================================================
-      async function renderPdfPageToCanvas(pageNum, canvas, statusLabel) {
-        if (!currentPdfDoc || !pageNum || canvas.dataset.rendered === "true") return;
-        canvas.dataset.rendered = "rendering";
-
-        try {
-          const page = await currentPdfDoc.getPage(pageNum);
-          const baseViewport = page.getViewport({ scale: 1 });
-          const targetDisplayWidth = 480;
-          const cssScale = targetDisplayWidth / baseViewport.width;
-          const outputScale = Math.min(window.devicePixelRatio || 1, 2);
-
-          const viewport = page.getViewport({ scale: cssScale * outputScale });
-          canvas.width = Math.floor(viewport.width);
-          canvas.height = Math.floor(viewport.height);
-          canvas.style.width = `${Math.floor(baseViewport.width * cssScale)}px`;
-          canvas.style.height = `${Math.floor(baseViewport.height * cssScale)}px`;
-
-          const ctx = canvas.getContext("2d");
-          await page.render({ canvasContext: ctx, viewport }).promise;
-          canvas.dataset.rendered = "true";
-          if (statusLabel) statusLabel.textContent = "";
-        } catch (err) {
-          console.error(`Error rendering page ${pageNum} canvas:`, err);
-          canvas.dataset.rendered = "error";
-          if (statusLabel) statusLabel.textContent = "Preview failed";
+        if (!found) {
+          output += text[i];
+          i += 1;
         }
       }
 
-      function setupCanvasLazyObserver() {
-        if (canvasObserver) canvasObserver.disconnect();
-        canvasObserver = new IntersectionObserver(
-          (entries) => {
-            entries.forEach((entry) => {
-              if (entry.isIntersecting) {
-                const wrapper = entry.target;
-                const pageNum = parseInt(wrapper.dataset.pageNum, 10);
-                const canvas = wrapper.querySelector("canvas");
-                const statusLabel = wrapper.querySelector(".render-status");
-                if (pageNum && canvas) {
-                  renderPdfPageToCanvas(pageNum, canvas, statusLabel);
+      output = output
+        .replace(/ൊ/g, "ൊ")
+        .replace(/ോ/g, "ോ")
+        .replace(/ൌ/g, "ൌ")
+        .replace(/ൻ്റ/g, "ന്റ")
+        .replace(/ൻ്യ/g, "ന്യ")
+        .replace(/([അ-ഹളഴറ])\s*-\s*([അ-ഹളഴറ])/g, "$1$2");
+
+      return output;
+    }
+
+    // =========================================================================
+    // 2. MALAYALAM UNICODE -> PHONETIC MANGLISH TRANSLITERATOR
+    // =========================================================================
+    const VOWELS = {
+      "അ": "a", "ആ": "aa", "ഇ": "i", "ഈ": "ee", "ഉ": "u", "ഊ": "oo",
+      "ഋ": "ri", "എ": "e", "ഏ": "e", "ഐ": "ai", "ഒ": "o", "ഓ": "o", "ഔ": "au"
+    };
+
+    const VOWEL_SIGNS = {
+      "ാ": "aa", "ി": "i", "ീ": "ee", "ു": "u", "ൂ": "oo", "ൃ": "ri",
+      "െ": "e", "േ": "e", "ൈ": "ai", "ൊ": "o", "ോ": "o", "ൌ": "au", "ൗ": "au"
+    };
+
+    const CONSONANTS = {
+      "ക": "k", "ഖ": "kh", "ഗ": "g", "ഘ": "gh", "ങ": "ng",
+      "ച": "ch", "ഛ": "chh", "ജ": "j", "ഝ": "jh", "ഞ": "nj",
+      "ട": "t", "ഠ": "th", "ഡ": "d", "ഢ": "dh", "ണ": "n",
+      "ത": "th", "ഥ": "th", "ദ": "d", "ധ": "dh", "ന": "n",
+      "പ": "p", "ഫ": "ph", "ബ": "b", "ഭ": "bh", "മ": "m",
+      "യ": "y", "ര": "r", "ല": "l", "വ": "v", "ശ": "sh",
+      "ഷ": "sh", "സ": "s", "ഹ": "h", "ള": "l", "ഴ": "zh", "റ": "r"
+    };
+
+    const CHILLU = {
+      "ൺ": "n", "ൻ": "n", "ർ": "r", "ൽ": "l", "ൾ": "l", "ൿ": "k"
+    };
+
+    const LITURGICAL_OVERRIDES = {
+      "പിറവിത്തിരുനാൾ": "Piravithirunal",
+      "കർമക്രമം": "Karmakramam",
+      "കർമ്മക്രമം": "Karmakramam",
+      "കാർമി.": "Kaarmi.",
+      "കാർമ്മി.": "Kaarmi.",
+      "സമൂ.": "Samoo.",
+      "ശുശ്രൂ.": "Shushroo.",
+      "ഗായക.": "Gayaka.",
+      "ആമ്മേൻ": "Aammen",
+      "ഹല്ലേലുയ്യാ": "Halleluyyaa",
+      "മിശിഹാ": "Mishihaa",
+      "ഈശോ": "Eesho",
+      "ഉണ്ണീശോ": "Unneesho",
+      "ബെത്ലെഹെം": "Bethlehem",
+      "ബേത്ലേം": "Bethlem",
+      "യൗസേപ്പ്": "Yauseppu",
+      "മറിയം": "Mariyam",
+      "സ്ലീവാ": "Sleevaa",
+      "കുർബാന": "Kurbana",
+      "മദ്ബഹ": "Madbaha"
+    };
+
+    function transliterateMalayalamToManglish(malText) {
+      let processed = malText;
+      for (const [mal, eng] of Object.entries(LITURGICAL_OVERRIDES)) {
+        processed = processed.split(mal).join(eng);
+      }
+
+      return processed.replace(/[\u0D00-\u0D7F]+/g, (word) => {
+        let res = "";
+        const chars = Array.from(word);
+
+        for (let i = 0; i < chars.length; i++) {
+          const ch = chars[i];
+          const next = chars[i + 1];
+
+          if (VOWELS[ch]) {
+            res += VOWELS[ch];
+          } else if (CHILLU[ch]) {
+            res += CHILLU[ch];
+          } else if (ch === "ം") {
+            res += "m";
+          } else if (ch === "ഃ") {
+            res += "h";
+          } else if (CONSONANTS[ch]) {
+            let base = CONSONANTS[ch];
+
+            if (ch === "ന" && next === "്" && chars[i + 2] === "റ") {
+              base = "nt";
+              i += 2;
+            } else if (ch === "റ" && next === "്" && chars[i + 2] === "റ") {
+              base = "tt";
+              i += 2;
+            }
+
+            const afterBase = chars[i + 1];
+
+            if (afterBase === "്") {
+              const isWordEnd = i + 2 >= chars.length;
+              res += isWordEnd ? base + "u" : base;
+              i += 1;
+            } else if (VOWEL_SIGNS[afterBase]) {
+              res += base + VOWEL_SIGNS[afterBase];
+              i += 1;
+            } else {
+              res += base + "a";
+            }
+          } else if (VOWEL_SIGNS[ch]) {
+            res += VOWEL_SIGNS[ch];
+          } else if (ch !== "്" && ch !== "\u200C" && ch !== "\u200D") {
+            res += ch;
+          }
+        }
+
+        return res.replace(/aaa+/g, "aa").replace(/eee+/g, "ee").replace(/ooo+/g, "oo");
+      });
+    }
+
+    // =========================================================================
+    // 3. MULTI-ELEMENT PROPORTIONAL SCROLL SYNC
+    // =========================================================================
+    let activeScrollSource = null;
+    let scrollReleaseTimer = null;
+
+    function attachGroupSyncScroll(elements) {
+      const validElements = elements.filter(Boolean);
+      validElements.forEach((source) => {
+        source.addEventListener("scroll", () => {
+          if (!syncScrollCheckbox.checked) return;
+          if (activeScrollSource && activeScrollSource !== source) return;
+
+          activeScrollSource = source;
+          const sourceMax = source.scrollHeight - source.clientHeight;
+
+          if (sourceMax > 0) {
+            const ratio = source.scrollTop / sourceMax;
+            validElements.forEach((target) => {
+              if (target !== source) {
+                const targetMax = target.scrollHeight - target.clientHeight;
+                if (targetMax > 0) {
+                  target.scrollTop = Math.round(ratio * targetMax);
                 }
               }
             });
-          },
-          { rootMargin: "300px 0px" }
-        );
-      }
-
-      // =========================================================================
-      // 5. VIEW RENDERING (CONTINUOUS VS PAGE-BY-PAGE 3-COLUMN VIEW)
-      // =========================================================================
-      function syncCombinedFromPages() {
-        if (currentPagesData.length === 0) return;
-        if (currentPagesData.length === 1 && currentPagesData[0].pageNum === null) {
-          malayalamOutput.value = currentPagesData[0].malayalam;
-          manglishOutput.value = currentPagesData[0].manglish;
-        } else {
-          malayalamOutput.value = currentPagesData
-            .map((p) => `--- Page ${p.pageNum} ---\n${p.malayalam}`)
-            .join("\n\n");
-          manglishOutput.value = currentPagesData
-            .map((p) => `--- Page ${p.pageNum} ---\n${p.manglish}`)
-            .join("\n\n");
-        }
-      }
-
-      function parsePagesFromCombinedText() {
-        const malRaw = malayalamOutput.value.trim();
-        const manRaw = manglishOutput.value.trim();
-        if (!malRaw && !manRaw) {
-          currentPagesData = [];
-          return;
-        }
-
-        const existingSpansByPage = new Map(
-          currentPagesData
-            .filter((p) => p.pageNum !== null && p.spans)
-            .map((p) => [p.pageNum, p.spans])
-        );
-
-        const pageHeaderRegex = /^---\s*Page\s+(\d+)\s*---\s*$/gm;
-        if (pageHeaderRegex.test(malRaw)) {
-          const malParts = malRaw.split(/^---\s*Page\s+(\d+)\s*---\s*$/gm);
-          const manParts = manRaw.split(/^---\s*Page\s+(\d+)\s*---\s*$/gm);
-          const pages = [];
-          for (let i = 1; i < malParts.length; i += 2) {
-            const pageNum = parseInt(malParts[i], 10);
-            const malText = (malParts[i + 1] || "").trim();
-            const manText = (manParts[i + 1] || transliterateMalayalamToManglish(malText)).trim();
-            pages.push({
-              pageNum,
-              malayalam: malText,
-              manglish: manText,
-              spans: existingSpansByPage.get(pageNum) || []
-            });
-          }
-          currentPagesData = pages;
-        } else {
-          currentPagesData = [
-            {
-              pageNum: null,
-              malayalam: malRaw,
-              manglish: manRaw || transliterateMalayalamToManglish(malRaw)
-            }
-          ];
-        }
-      }
-
-      function renderPageByPageCards() {
-        pageByPageContainer.innerHTML = "";
-        if (currentPagesData.length === 0) {
-          pageByPageContainer.innerHTML =
-            '<div class="pane" style="padding: 24px; color: var(--muted); text-align: center;">Upload a PDF or paste text to view pages side by side.</div>';
-          return;
-        }
-
-        const hasPdfPages = Boolean(currentPdfDoc && currentPagesData.some((p) => p.pageNum !== null));
-        const useThreeColumns = showOriginalPdfCheckbox.checked && hasPdfPages;
-
-        if (useThreeColumns) {
-          setupCanvasLazyObserver();
-        }
-
-        currentPagesData.forEach((pageObj, idx) => {
-          const card = document.createElement("div");
-          card.className = "page-card";
-
-          const header = document.createElement("div");
-          header.className = "page-card-header";
-          const titleSpan = document.createElement("span");
-          titleSpan.textContent = pageObj.pageNum ? `Page ${pageObj.pageNum}` : "Document Text";
-
-          const updatePageBtn = document.createElement("button");
-          updatePageBtn.className = "secondary";
-          updatePageBtn.style.cssText = "padding: 3px 10px; font-size: 0.76rem;";
-          updatePageBtn.textContent = "Re-transliterate Page →";
-
-          header.appendChild(titleSpan);
-          header.appendChild(updatePageBtn);
-
-          const spread = document.createElement("div");
-          spread.className = useThreeColumns ? "page-spread three-col" : "page-spread";
-
-          let pdfWrapper = null;
-
-          if (useThreeColumns && pageObj.pageNum) {
-            const pdfCol = document.createElement("div");
-            pdfCol.className = "page-col";
-
-            const pdfLabel = document.createElement("div");
-            pdfLabel.className = "page-col-label";
-            pdfLabel.innerHTML = `<span>Original PDF Page</span><span class="render-status" style="font-weight:400;">Loading...</span>`;
-
-            pdfWrapper = document.createElement("div");
-            pdfWrapper.className = "pdf-canvas-wrapper";
-            pdfWrapper.dataset.pageNum = String(pageObj.pageNum);
-
-            const canvas = document.createElement("canvas");
-            pdfWrapper.appendChild(canvas);
-
-            pdfCol.appendChild(pdfLabel);
-            pdfCol.appendChild(pdfWrapper);
-            spread.appendChild(pdfCol);
-
-            canvasObserver.observe(pdfWrapper);
           }
 
-          const malCol = document.createElement("div");
-          malCol.className = "page-col";
-          const malLabel = document.createElement("div");
-          malLabel.className = "page-col-label";
-          malLabel.textContent = "Malayalam Unicode";
-          const malBox = document.createElement("textarea");
-          malBox.value = pageObj.malayalam;
-          malCol.appendChild(malLabel);
-          malCol.appendChild(malBox);
-
-          const manCol = document.createElement("div");
-          manCol.className = "page-col";
-          const manLabel = document.createElement("div");
-          manLabel.className = "page-col-label";
-          manLabel.textContent = "Manglish Transliteration";
-          const manBox = document.createElement("textarea");
-          manBox.className = "manglish-page-box";
-          manBox.value = pageObj.manglish;
-          manCol.appendChild(manLabel);
-          manCol.appendChild(manBox);
-
-          attachGroupSyncScroll([pdfWrapper, malBox, manBox]);
-
-          malBox.addEventListener("input", () => {
-            currentPagesData[idx].malayalam = malBox.value;
-            syncCombinedFromPages();
-          });
-          manBox.addEventListener("input", () => {
-            currentPagesData[idx].manglish = manBox.value;
-            syncCombinedFromPages();
-          });
-          updatePageBtn.addEventListener("click", () => {
-            const updated = transliterateMalayalamToManglish(malBox.value);
-            manBox.value = updated;
-            currentPagesData[idx].manglish = updated;
-            syncCombinedFromPages();
-            statusText.textContent = pageObj.pageNum
-              ? `Updated Manglish for Page ${pageObj.pageNum}.`
-              : "Updated Manglish.";
-          });
-
-          spread.appendChild(malCol);
-          spread.appendChild(manCol);
-          card.appendChild(header);
-          card.appendChild(spread);
-          pageByPageContainer.appendChild(card);
+          clearTimeout(scrollReleaseTimer);
+          scrollReleaseTimer = setTimeout(() => {
+            activeScrollSource = null;
+          }, 60);
         });
+      });
+    }
+
+    attachGroupSyncScroll([malayalamOutput, manglishOutput]);
+
+    // =========================================================================
+    // 4. LAZY PDF PAGE CANVAS RENDERER
+    // =========================================================================
+    async function renderPdfPageToCanvas(pageNum, canvas, statusLabel) {
+      if (!currentPdfDoc || !pageNum || canvas.dataset.rendered === "true") return;
+      canvas.dataset.rendered = "rendering";
+
+      try {
+        const page = await currentPdfDoc.getPage(pageNum);
+        const baseViewport = page.getViewport({ scale: 1 });
+        const targetDisplayWidth = 480;
+        const cssScale = targetDisplayWidth / baseViewport.width;
+        const outputScale = Math.min(window.devicePixelRatio || 1, 2);
+
+        const viewport = page.getViewport({ scale: cssScale * outputScale });
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        canvas.style.width = `${Math.floor(baseViewport.width * cssScale)}px`;
+        canvas.style.height = `${Math.floor(baseViewport.height * cssScale)}px`;
+
+        const ctx = canvas.getContext("2d");
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        canvas.dataset.rendered = "true";
+        if (statusLabel) statusLabel.textContent = "";
+      } catch (err) {
+        console.error(`Error rendering page ${pageNum} canvas:`, err);
+        canvas.dataset.rendered = "error";
+        if (statusLabel) statusLabel.textContent = "Preview failed";
+      }
+    }
+
+    function setupCanvasLazyObserver() {
+      if (canvasObserver) canvasObserver.disconnect();
+      canvasObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              const wrapper = entry.target;
+              const pageNum = parseInt(wrapper.dataset.pageNum, 10);
+              const canvas = wrapper.querySelector("canvas");
+              const statusLabel = wrapper.querySelector(".render-status");
+              if (pageNum && canvas) {
+                renderPdfPageToCanvas(pageNum, canvas, statusLabel);
+              }
+            }
+          });
+        },
+        { rootMargin: "300px 0px" }
+      );
+    }
+
+    // =========================================================================
+    // 5. VIEW RENDERING (CONTINUOUS VS PAGE-BY-PAGE 3-COLUMN VIEW)
+    // =========================================================================
+    function syncCombinedFromPages() {
+      if (currentPagesData.length === 0) return;
+      if (currentPagesData.length === 1 && currentPagesData[0].pageNum === null) {
+        malayalamOutput.value = currentPagesData[0].malayalam;
+        manglishOutput.value = currentPagesData[0].manglish;
+      } else {
+        malayalamOutput.value = currentPagesData
+          .map((p) => `--- Page ${p.pageNum} ---\n${p.malayalam}`)
+          .join("\n\n");
+        manglishOutput.value = currentPagesData
+          .map((p) => `--- Page ${p.pageNum} ---\n${p.manglish}`)
+          .join("\n\n");
+      }
+    }
+
+    function parsePagesFromCombinedText() {
+      const malRaw = malayalamOutput.value.trim();
+      const manRaw = manglishOutput.value.trim();
+      if (!malRaw && !manRaw) {
+        currentPagesData = [];
+        return;
       }
 
-      function applyActiveViewMode() {
-        if (pageByPageCheckbox.checked) {
-          parsePagesFromCombinedText();
-          continuousWorkspace.classList.add("hidden");
-          pageByPageContainer.classList.remove("hidden");
-          renderPageByPageCards();
-        } else {
+      const existingSpansByPage = new Map(
+        currentPagesData
+          .filter((p) => p.pageNum !== null && p.spans)
+          .map((p) => [p.pageNum, p.spans])
+      );
+
+      const pageHeaderRegex = /^---\s*Page\s+(\d+)\s*---\s*$/gm;
+      if (pageHeaderRegex.test(malRaw)) {
+        const malParts = malRaw.split(/^---\s*Page\s+(\d+)\s*---\s*$/gm);
+        const manParts = manRaw.split(/^---\s*Page\s+(\d+)\s*---\s*$/gm);
+        const pages = [];
+        for (let i = 1; i < malParts.length; i += 2) {
+          const pageNum = parseInt(malParts[i], 10);
+          const malText = (malParts[i + 1] || "").trim();
+          const manText = (manParts[i + 1] || transliterateMalayalamToManglish(malText)).trim();
+          pages.push({
+            pageNum,
+            malayalam: malText,
+            manglish: manText,
+            spans: existingSpansByPage.get(pageNum) || []
+          });
+        }
+        currentPagesData = pages;
+      } else {
+        currentPagesData = [
+          {
+            pageNum: null,
+            malayalam: malRaw,
+            manglish: manRaw || transliterateMalayalamToManglish(malRaw)
+          }
+        ];
+      }
+    }
+
+    function renderPageByPageCards() {
+      pageByPageContainer.innerHTML = "";
+      if (currentPagesData.length === 0) {
+        pageByPageContainer.innerHTML =
+          '<div class="pane" style="padding: 24px; color: var(--muted); text-align: center;">Upload a PDF or paste text to view pages side by side.</div>';
+        return;
+      }
+
+      const hasPdfPages = Boolean(currentPdfDoc && currentPagesData.some((p) => p.pageNum !== null));
+      const useThreeColumns = showOriginalPdfCheckbox.checked && hasPdfPages;
+
+      if (useThreeColumns) {
+        setupCanvasLazyObserver();
+      }
+
+      currentPagesData.forEach((pageObj, idx) => {
+        const card = document.createElement("div");
+        card.className = "page-card";
+
+        const header = document.createElement("div");
+        header.className = "page-card-header";
+        const titleSpan = document.createElement("span");
+        titleSpan.textContent = pageObj.pageNum ? `Page ${pageObj.pageNum}` : "Document Text";
+
+        const updatePageBtn = document.createElement("button");
+        updatePageBtn.className = "secondary";
+        updatePageBtn.style.cssText = "padding: 3px 10px; font-size: 0.76rem;";
+        updatePageBtn.textContent = "Re-transliterate Page →";
+
+        header.appendChild(titleSpan);
+        header.appendChild(updatePageBtn);
+
+        const spread = document.createElement("div");
+        spread.className = useThreeColumns ? "page-spread three-col" : "page-spread";
+
+        let pdfWrapper = null;
+
+        if (useThreeColumns && pageObj.pageNum) {
+          const pdfCol = document.createElement("div");
+          pdfCol.className = "page-col";
+
+          const pdfLabel = document.createElement("div");
+          pdfLabel.className = "page-col-label";
+          pdfLabel.innerHTML = `<span>Original PDF Page</span><span class="render-status" style="font-weight:400;">Loading...</span>`;
+
+          pdfWrapper = document.createElement("div");
+          pdfWrapper.className = "pdf-canvas-wrapper";
+          pdfWrapper.dataset.pageNum = String(pageObj.pageNum);
+
+          const canvas = document.createElement("canvas");
+          pdfWrapper.appendChild(canvas);
+
+          pdfCol.appendChild(pdfLabel);
+          pdfCol.appendChild(pdfWrapper);
+          spread.appendChild(pdfCol);
+
+          canvasObserver.observe(pdfWrapper);
+        }
+
+        const malCol = document.createElement("div");
+        malCol.className = "page-col";
+        const malLabel = document.createElement("div");
+        malLabel.className = "page-col-label";
+        malLabel.textContent = "Malayalam Unicode";
+        const malBox = document.createElement("textarea");
+        malBox.value = pageObj.malayalam;
+        malCol.appendChild(malLabel);
+        malCol.appendChild(malBox);
+
+        const manCol = document.createElement("div");
+        manCol.className = "page-col";
+        const manLabel = document.createElement("div");
+        manLabel.className = "page-col-label";
+        manLabel.textContent = "Manglish Transliteration";
+        const manBox = document.createElement("textarea");
+        manBox.className = "manglish-page-box";
+        manBox.value = pageObj.manglish;
+        manCol.appendChild(manLabel);
+        manCol.appendChild(manBox);
+
+        attachGroupSyncScroll([pdfWrapper, malBox, manBox]);
+
+        malBox.addEventListener("input", () => {
+          currentPagesData[idx].malayalam = malBox.value;
           syncCombinedFromPages();
-          pageByPageContainer.classList.add("hidden");
-          continuousWorkspace.classList.remove("hidden");
-        }
-      }
-
-      pageByPageCheckbox.addEventListener("change", applyActiveViewMode);
-      showOriginalPdfCheckbox.addEventListener("change", () => {
-        if (!pageByPageCheckbox.checked && showOriginalPdfCheckbox.checked) {
-          pageByPageCheckbox.checked = true;
-        }
-        applyActiveViewMode();
-      });
-
-      // =========================================================================
-      // 6. EVENT LISTENERS & FILE HANDLERS
-      // =========================================================================
-      dropzone.addEventListener("click", () => fileInput.click());
-      dropzone.addEventListener("dragover", (e) => {
-        e.preventDefault();
-        dropzone.classList.add("dragover");
-      });
-      dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
-      dropzone.addEventListener("drop", (e) => {
-        e.preventDefault();
-        dropzone.classList.remove("dragover");
-        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-          handleFile(e.dataTransfer.files[0]);
-        }
-      });
-      fileInput.addEventListener("change", (e) => {
-        if (e.target.files && e.target.files.length > 0) {
-          handleFile(e.target.files[0]);
-        }
-      });
-
-      function renderDetectedFonts(fonts, emptyMessage = "No fonts detected in the processed PDF pages.") {
-        const list = Array.from(fonts).filter(Boolean).sort((a, b) => a.localeCompare(b));
-        fontsCount.textContent = `${list.length} ${list.length === 1 ? "font" : "fonts"}`;
-        fontsList.innerHTML = "";
-        if (list.length === 0) {
-          const empty = document.createElement("span");
-          empty.className = "fonts-empty";
-          empty.textContent = emptyMessage;
-          fontsList.appendChild(empty);
-          return;
-        }
-        list.forEach((fontName) => {
-          const chip = document.createElement("span");
-          chip.className = "font-chip";
-          chip.textContent = fontName;
-          fontsList.appendChild(chip);
         });
-      }
+        manBox.addEventListener("input", () => {
+          currentPagesData[idx].manglish = manBox.value;
+          syncCombinedFromPages();
+        });
+        updatePageBtn.addEventListener("click", () => {
+          const updated = transliterateMalayalamToManglish(malBox.value);
+          manBox.value = updated;
+          currentPagesData[idx].manglish = updated;
+          syncCombinedFromPages();
+          statusText.textContent = pageObj.pageNum
+            ? `Updated Manglish for Page ${pageObj.pageNum}.`
+            : "Updated Manglish.";
+        });
 
-      function runPasteConversion() {
-        const raw = rawPasteInput.value;
-        if (!raw.trim()) {
-          statusText.innerHTML = '<span class="error">Paste some text into the box first.</span>';
-          return;
-        }
-        const stripWatermarks = document.getElementById("stripWatermarks").checked;
-        const stripHyphens = document.getElementById("stripHyphens").checked;
+        spread.appendChild(malCol);
+        spread.appendChild(manCol);
+        card.appendChild(header);
+        card.appendChild(spread);
+        pageByPageContainer.appendChild(card);
+      });
+    }
 
-        currentPdfDoc = null;
-        renderDetectedFonts([], "No PDF loaded — pasted text does not include font metadata.");
-        let cleaned = raw;
-        if (stripWatermarks) {
-          cleaned = cleaned.replace(/syro\s*malabar\s*commission\s*for\s*liturgy/gi, "");
-        }
-        const detectedProfile = detectProfileFromFontAndText("", cleaned);
-        const unicodeText = convertLegacyAsciiToUnicode(cleaned, stripHyphens, detectedProfile);
-        const manglishText = transliterateMalayalamToManglish(unicodeText);
-
-        malayalamOutput.value = unicodeText;
-        manglishOutput.value = manglishText;
+    function applyActiveViewMode() {
+      if (pageByPageCheckbox.checked) {
         parsePagesFromCombinedText();
-        applyActiveViewMode();
-
-        statusText.textContent = `Converted pasted text (${detectedProfile === "taksa" ? "Taksa/Karthika layout" : "Panchangam/Revathi layout"})!`;
-        enableActionButtons();
+        continuousWorkspace.classList.add("hidden");
+        pageByPageContainer.classList.remove("hidden");
+        renderPageByPageCards();
+      } else {
+        syncCombinedFromPages();
+        pageByPageContainer.classList.add("hidden");
+        continuousWorkspace.classList.remove("hidden");
       }
+    }
 
-      document.getElementById("convertPasteBtn").addEventListener("click", runPasteConversion);
+    pageByPageCheckbox.addEventListener("change", applyActiveViewMode);
+    showOriginalPdfCheckbox.addEventListener("change", () => {
+      if (!pageByPageCheckbox.checked && showOriginalPdfCheckbox.checked) {
+        pageByPageCheckbox.checked = true;
+      }
+      applyActiveViewMode();
+    });
 
-      fontProfileSelect.addEventListener("change", () => {
-        if (currentPdfBuffer) {
-          processPdf(currentPdfBuffer);
-        } else if (rawPasteInput.value.trim()) {
-          runPasteConversion();
-        }
+    // =========================================================================
+    // 6. EVENT LISTENERS & FILE HANDLERS
+    // =========================================================================
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        handleFile(e.dataTransfer.files[0]);
+      }
+    });
+    fileInput.addEventListener("change", (e) => {
+      if (e.target.files && e.target.files.length > 0) {
+        handleFile(e.target.files[0]);
+      }
+    });
+
+    function renderDetectedFonts(fonts, emptyMessage = "No fonts detected in the processed PDF pages.") {
+      const list = Array.from(fonts).filter(Boolean).sort((a, b) => a.localeCompare(b));
+      fontsCount.textContent = `${list.length} ${list.length === 1 ? "font" : "fonts"}`;
+      fontsList.innerHTML = "";
+      if (list.length === 0) {
+        const empty = document.createElement("span");
+        empty.className = "fonts-empty";
+        empty.textContent = emptyMessage;
+        fontsList.appendChild(empty);
+        return;
+      }
+      list.forEach((fontName) => {
+        const chip = document.createElement("span");
+        chip.className = "font-chip";
+        chip.textContent = fontName;
+        fontsList.appendChild(chip);
       });
+    }
 
-      document.getElementById("reprocessBtn").addEventListener("click", () => {
-        if (currentPdfBuffer) processPdf(currentPdfBuffer);
-      });
+    function runPasteConversion() {
+      const raw = rawPasteInput.value;
+      if (!raw.trim()) {
+        statusText.innerHTML = '<span class="error">Paste some text into the box first.</span>';
+        return;
+      }
+      const stripWatermarks = document.getElementById("stripWatermarks").checked;
+      const stripHyphens = document.getElementById("stripHyphens").checked;
 
-      document.getElementById("retransliterateBtn").addEventListener("click", () => {
-        manglishOutput.value = transliterateMalayalamToManglish(malayalamOutput.value);
-        parsePagesFromCombinedText();
-        statusText.textContent = "Updated Manglish from edited Malayalam text.";
-      });
+      currentPdfDoc = null;
+      renderDetectedFonts([], "No PDF loaded — pasted text does not include font metadata.");
+      let cleaned = raw;
+      if (stripWatermarks) {
+        cleaned = cleaned.replace(/syro\s*malabar\s*commission\s*for\s*liturgy/gi, "");
+      }
+      const detectedProfile = detectProfileFromFontAndText("", cleaned);
+      const unicodeText = convertLegacyAsciiToUnicode(cleaned, stripHyphens, detectedProfile);
+      const manglishText = transliterateMalayalamToManglish(unicodeText);
 
-      document.getElementById("copyManglishBtn").addEventListener("click", () => {
-        navigator.clipboard.writeText(manglishOutput.value);
-        statusText.textContent = "Copied Manglish text to clipboard!";
-      });
+      malayalamOutput.value = unicodeText;
+      manglishOutput.value = manglishText;
+      parsePagesFromCombinedText();
+      applyActiveViewMode();
 
-      document.getElementById("downloadTxtBtn").addEventListener("click", () => {
-        downloadFile(manglishOutput.value, `${currentFileName}_manglish.txt`, "text/plain;charset=utf-8");
-      });
+      statusText.textContent = `Converted pasted text (${detectedProfile === "taksa" ? "Taksa/Karthika layout" : "Panchangam/Revathi layout"})!`;
+      enableActionButtons();
+    }
 
-      document.getElementById("downloadDocBtn").addEventListener("click", () => {
-        const htmlContent = `
+    document.getElementById("convertPasteBtn").addEventListener("click", runPasteConversion);
+
+    fontProfileSelect.addEventListener("change", () => {
+      if (currentPdfBuffer) {
+        processPdf(currentPdfBuffer);
+      } else if (rawPasteInput.value.trim()) {
+        runPasteConversion();
+      }
+    });
+
+    document.getElementById("reprocessBtn").addEventListener("click", () => {
+      if (currentPdfBuffer) processPdf(currentPdfBuffer);
+    });
+
+    document.getElementById("retransliterateBtn").addEventListener("click", () => {
+      manglishOutput.value = transliterateMalayalamToManglish(malayalamOutput.value);
+      parsePagesFromCombinedText();
+      statusText.textContent = "Updated Manglish from edited Malayalam text.";
+    });
+
+    document.getElementById("copyManglishBtn").addEventListener("click", () => {
+      navigator.clipboard.writeText(manglishOutput.value);
+      statusText.textContent = "Copied Manglish text to clipboard!";
+    });
+
+    document.getElementById("downloadTxtBtn").addEventListener("click", () => {
+      downloadFile(manglishOutput.value, `${currentFileName}_manglish.txt`, "text/plain;charset=utf-8");
+    });
+
+    document.getElementById("downloadDocBtn").addEventListener("click", () => {
+      const htmlContent = `
         <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'>
         <head><meta charset='utf-8'><title>${currentFileName}</title></head>
         <body style="font-family: Calibri, sans-serif; line-height: 1.5; white-space: pre-wrap;">${manglishOutput.value.replace(/</g, "&lt;")}</body>
         </html>`;
-        downloadFile(htmlContent, `${currentFileName}_manglish.doc`, "application/msword");
-      });
+      downloadFile(htmlContent, `${currentFileName}_manglish.doc`, "application/msword");
+    });
 
-      document.getElementById("downloadHybridPdfBtn").addEventListener("click", async () => {
-        if (!currentPdfBuffer || !currentPagesData.some((p) => p.pageNum && p.spans && p.spans.length)) {
-          statusText.innerHTML = '<span class="error">Upload and process a PDF first to generate a Hybrid PDF.</span>';
-          return;
-        }
-        const btn = document.getElementById("downloadHybridPdfBtn");
-        const originalLabel = btn.textContent;
-        btn.disabled = true;
-        btn.textContent = "Building PDF...";
-        statusText.textContent = "Generating Hybrid PDF (replacing Malayalam spans with Manglish)...";
+    document.getElementById("downloadHybridPdfBtn").addEventListener("click", async () => {
+      if (!currentPdfBuffer || !currentPagesData.some((p) => p.pageNum && p.spans && p.spans.length)) {
+        statusText.innerHTML = '<span class="error">Upload and process a PDF first to generate a Hybrid PDF.</span>';
+        return;
+      }
+      const btn = document.getElementById("downloadHybridPdfBtn");
+      const originalLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Building PDF...";
+      statusText.textContent = "Generating Hybrid PDF (replacing Malayalam spans with Manglish)...";
 
-        try {
-          const { PDFDocument, StandardFonts, rgb } = await import("./pdf-lib.esm.min.js");
-          const pdfDoc = await PDFDocument.load(currentPdfBuffer.slice(0), { ignoreEncryption: true });
-          const fonts = {
-            regular: await pdfDoc.embedFont(StandardFonts.Helvetica),
-            bold: await pdfDoc.embedFont(StandardFonts.HelveticaBold),
-            italic: await pdfDoc.embedFont(StandardFonts.HelveticaOblique),
-            boldItalic: await pdfDoc.embedFont(StandardFonts.HelveticaBoldOblique)
-          };
+      try {
+        const { PDFDocument, StandardFonts, rgb } = await import("./pdf-lib.esm.min.js");
+        const pdfDoc = await PDFDocument.load(currentPdfBuffer.slice(0), { ignoreEncryption: true });
+        const fonts = {
+          regular: await pdfDoc.embedFont(StandardFonts.Helvetica),
+          bold: await pdfDoc.embedFont(StandardFonts.HelveticaBold),
+          italic: await pdfDoc.embedFont(StandardFonts.HelveticaOblique),
+          boldItalic: await pdfDoc.embedFont(StandardFonts.HelveticaBoldOblique)
+        };
 
-          const pages = pdfDoc.getPages();
-          let replacedCount = 0;
+        const pages = pdfDoc.getPages();
+        let replacedCount = 0;
 
-          for (const pageObj of currentPagesData) {
-            if (!pageObj.pageNum || !pageObj.spans || pageObj.spans.length === 0) continue;
-            const pdfPage = pages[pageObj.pageNum - 1];
-            if (!pdfPage) continue;
+        for (const pageObj of currentPagesData) {
+          if (!pageObj.pageNum || !pageObj.spans || pageObj.spans.length === 0) continue;
+          const pdfPage = pages[pageObj.pageNum - 1];
+          if (!pdfPage) continue;
 
-            for (const span of pageObj.spans) {
-              if (!span.manglish || !span.manglish.trim()) continue;
-              const font =
-                span.isBold && span.isItalic
-                  ? fonts.boldItalic
-                  : span.isBold
-                    ? fonts.bold
-                    : span.isItalic
-                      ? fonts.italic
-                      : fonts.regular;
+          for (const span of pageObj.spans) {
+            if (!span.manglish || !span.manglish.trim()) continue;
+            const font =
+              span.isBold && span.isItalic
+                ? fonts.boldItalic
+                : span.isBold
+                  ? fonts.bold
+                  : span.isItalic
+                    ? fonts.italic
+                    : fonts.regular;
 
-              const boxWidth = Math.max(span.width, span.fontSize * 0.5);
-              const maskHeight = Math.max(span.fontSize * 1.18, 6);
-              const maskY = span.y - span.fontSize * 0.25;
+            const boxWidth = Math.max(span.width, span.fontSize * 0.5);
+            const maskHeight = Math.max(span.fontSize * 1.18, 6);
+            const maskY = span.y - span.fontSize * 0.25;
 
-              // Mask original legacy Malayalam glyph area
-              pdfPage.drawRectangle({
-                x: span.x - 1,
-                y: maskY,
-                width: boxWidth + 2,
-                height: maskHeight,
-                color: rgb(1, 1, 1)
-              });
+            // Mask original legacy Malayalam glyph area
+            pdfPage.drawRectangle({
+              x: span.x - 1,
+              y: maskY,
+              width: boxWidth + 2,
+              height: maskHeight,
+              color: rgb(1, 1, 1)
+            });
 
-              // Scale font down slightly if Manglish text is wider than the original span
-              let drawSize = span.fontSize;
-              const measuredWidth = font.widthOfTextAtSize(span.manglish, drawSize);
-              if (measuredWidth > boxWidth && measuredWidth > 0) {
-                drawSize = Math.max(4, drawSize * (boxWidth / measuredWidth));
-              }
+            // Sanitize to WinAnsi-safe characters (removes ZWJ/ZWNJ like U+200D/U+200C and non-Latin glyphs)
+            const safeText = span.manglish.replace(/[\u200B-\u200F\uFEFF]/g, "").replace(/[^\x20-\x7E\xA0-\xFF]/g, "");
+            if (!safeText.trim()) continue;
 
-              // Sanitize to WinAnsi-safe characters so StandardFonts.Helvetica never throws
-              const safeText = span.manglish.replace(/[^\x20-\x7E\xA0-\xFF]/g, "");
-              if (!safeText.trim()) continue;
-
-              pdfPage.drawText(safeText, {
-                x: span.x,
-                y: span.y,
-                size: drawSize,
-                font,
-                color: rgb(0.08, 0.08, 0.08)
-              });
-              replacedCount++;
+            // Scale font down slightly if Manglish text is wider than the original span
+            let drawSize = span.fontSize;
+            const measuredWidth = font.widthOfTextAtSize(span.manglish, drawSize);
+            const measuredWidth = font.widthOfTextAtSize(safeText, drawSize);
+            if (measuredWidth > boxWidth && measuredWidth > 0) {
+              drawSize = Math.max(4, drawSize * (boxWidth / measuredWidth));
             }
+
+            // Sanitize to WinAnsi-safe characters so StandardFonts.Helvetica never throws
+            const safeText = span.manglish.replace(/[^\x20-\x7E\xA0-\xFF]/g, "");
+            if (!safeText.trim()) continue;
+
+            pdfPage.drawText(safeText, {
+              x: span.x,
+              y: span.y,
+              size: drawSize,
+              font,
+              color: rgb(0.08, 0.08, 0.08)
+            });
+            replacedCount++;
           }
-
-          const pdfBytes = await pdfDoc.save();
-          const blob = new Blob([pdfBytes], { type: "application/pdf" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = `${currentFileName}_hybrid_manglish.pdf`;
-          a.click();
-          URL.revokeObjectURL(url);
-
-          statusText.textContent = `Hybrid PDF downloaded! Replaced ${replacedCount} Malayalam text span${replacedCount === 1 ? "" : "s"}.`;
-        } catch (err) {
-          console.error("Hybrid PDF generation failed:", err);
-          statusText.innerHTML = `<span class="error">Failed to generate Hybrid PDF: ${err.message}</span>`;
-        } finally {
-          btn.disabled = false;
-          btn.textContent = originalLabel;
         }
-      });
 
-      function downloadFile(content, filename, mimeType) {
-        const blob = new Blob([content], { type: mimeType });
+        const pdfBytes = await pdfDoc.save();
+        const blob = new Blob([pdfBytes], { type: "application/pdf" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = filename;
+        a.download = `${currentFileName}_hybrid_manglish.pdf`;
         a.click();
         URL.revokeObjectURL(url);
+
+        statusText.textContent = `Hybrid PDF downloaded! Replaced ${replacedCount} Malayalam text span${replacedCount === 1 ? "" : "s"}.`;
+      } catch (err) {
+        console.error("Hybrid PDF generation failed:", err);
+        statusText.innerHTML = `<span class="error">Failed to generate Hybrid PDF: ${err.message}</span>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalLabel;
+      }
+    });
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function enableActionButtons() {
+      ["reprocessBtn", "retransliterateBtn", "copyManglishBtn", "downloadTxtBtn", "downloadDocBtn"].forEach(
+        (id) => (document.getElementById(id).disabled = false)
+      );
+      document.getElementById("downloadHybridPdfBtn").disabled = !currentPdfBuffer;
+    }
+
+    async function handleFile(file) {
+      if (!file) return;
+      if (!pdfjsLib) {
+        statusText.innerHTML =
+          '<span class="error">PDF.js module did not load (open via http://localhost or GitHub Pages, not file://). Use Option B Paste in the meantime!</span>';
+        return;
+      }
+      const isPdf = file.type === "application/pdf" || (file.name && file.name.toLowerCase().endsWith(".pdf"));
+      if (!isPdf) {
+        statusText.innerHTML = '<span class="error">Please select a valid .PDF file.</span>';
+        return;
       }
 
-      function enableActionButtons() {
-        ["reprocessBtn", "retransliterateBtn", "copyManglishBtn", "downloadTxtBtn", "downloadDocBtn"].forEach(
-          (id) => (document.getElementById(id).disabled = false)
+      dropTitle.textContent = `Loaded: ${file.name}`;
+      dropSubtitle.textContent = "Click or drop another PDF here to replace";
+      currentFileName = file.name.replace(/\.pdf$/i, "");
+
+      try {
+        currentPdfBuffer = await file.arrayBuffer();
+        await processPdf(currentPdfBuffer);
+      } catch (err) {
+        console.error(err);
+        statusText.innerHTML = `<span class="error">Failed to read PDF: ${err.message}</span>`;
+      }
+    }
+
+    function shouldConvertSpan(fontName = "", sampleText = "", forceAll = true) {
+      const trimmed = sampleText.trim();
+      if (!trimmed) return false;
+      if (/^[\d\s.,:;()\-–—"'!?/\\[\]+*]+$/.test(trimmed)) return false;
+      if (/^(I|II|III|IV|V|VI|VII|VIII|IX|X|iv|v|vi|vii)$/i.test(trimmed)) return false;
+
+      const lower = fontName.toLowerCase();
+      if (lower.includes("ml-tt") || lower.includes("karthika") || lower.includes("revathi") || lower.includes("ambili") || lower.includes("indulekha")) {
+        return true;
+      }
+      if (/[¡-ÿ\\[\]{}|~^_‚\u00AD\u2212∂≠∞≥≤≈∏∑∫Ω√]/.test(trimmed)) {
+        return true;
+      }
+      if (/times|arial|calibri|georgia|helvetica|garamond|cambria/i.test(lower)) {
+        return false;
+      }
+      return forceAll;
+    }
+
+    async function processPdf(arrayBuffer) {
+      statusText.textContent = "Parsing PDF pages...";
+      const stripWatermarks = document.getElementById("stripWatermarks").checked;
+      const stripHyphens = document.getElementById("stripHyphens").checked;
+      const forceAll = document.getElementById("forceAllMalayalam").checked;
+
+      const loadingTask = pdfjsLib.getDocument({
+        data: arrayBuffer.slice(0),
+        fontExtraProperties: true
+      });
+      const pdf = await loadingTask.promise;
+      currentPdfDoc = pdf;
+      const totalPages = pdf.numPages;
+
+      const startInput = parseInt(document.getElementById("startPage").value, 10) || 1;
+      const endInput = parseInt(document.getElementById("endPage").value, 10) || totalPages;
+      const startPage = Math.max(1, Math.min(startInput, totalPages));
+      const endPage = Math.max(startPage, Math.min(endInput, totalPages));
+
+      const detectedFonts = new Set();
+      const extractedPages = [];
+
+      for (let pageNum = startPage; pageNum <= endPage; pageNum++) {
+        statusText.textContent = `Processing page ${pageNum} of ${endPage}...`;
+        const page = await pdf.getPage(pageNum);
+        // Ensure PDF.js loads embedded font objects into page.commonObjs
+        await page.getOperatorList();
+        const textContent = await page.getTextContent();
+        const styles = textContent.styles || {};
+
+        // Resolve real embedded font names asynchronously from page.commonObjs
+        const pageFontCache = new Map();
+        const uniqueInternalFonts = new Set(
+          textContent.items.map((it) => it.fontName).filter(Boolean)
         );
-        document.getElementById("downloadHybridPdfBtn").disabled = !currentPdfBuffer;
-      }
-
-      async function handleFile(file) {
-        if (!file) return;
-        if (!pdfjsLib) {
-          statusText.innerHTML =
-            '<span class="error">PDF.js module did not load (open via http://localhost or GitHub Pages, not file://). Use Option B Paste in the meantime!</span>';
-          return;
-        }
-        const isPdf = file.type === "application/pdf" || (file.name && file.name.toLowerCase().endsWith(".pdf"));
-        if (!isPdf) {
-          statusText.innerHTML = '<span class="error">Please select a valid .PDF file.</span>';
-          return;
-        }
-
-        dropTitle.textContent = `Loaded: ${file.name}`;
-        dropSubtitle.textContent = "Click or drop another PDF here to replace";
-        currentFileName = file.name.replace(/\.pdf$/i, "");
-
-        try {
-          currentPdfBuffer = await file.arrayBuffer();
-          await processPdf(currentPdfBuffer);
-        } catch (err) {
-          console.error(err);
-          statusText.innerHTML = `<span class="error">Failed to read PDF: ${err.message}</span>`;
-        }
-      }
-
-      function shouldConvertSpan(fontName = "", sampleText = "", forceAll = true) {
-        const trimmed = sampleText.trim();
-        if (!trimmed) return false;
-        if (/^[\d\s.,:;()\-–—"'!?/\\[\]+*]+$/.test(trimmed)) return false;
-        if (/^(I|II|III|IV|V|VI|VII|VIII|IX|X|iv|v|vi|vii)$/i.test(trimmed)) return false;
-
-        const lower = fontName.toLowerCase();
-        if (lower.includes("ml-tt") || lower.includes("karthika") || lower.includes("revathi") || lower.includes("ambili") || lower.includes("indulekha")) {
-          return true;
-        }
-        if (/[¡-ÿ\\[\]{}|~^_‚\u00AD\u2212∂≠∞≥≤≈∏∑∫Ω√]/.test(trimmed)) {
-          return true;
-        }
-        if (/times|arial|calibri|georgia|helvetica|garamond|cambria/i.test(lower)) {
-          return false;
-        }
-        return forceAll;
-      }
-
-      async function processPdf(arrayBuffer) {
-        statusText.textContent = "Parsing PDF pages...";
-        const stripWatermarks = document.getElementById("stripWatermarks").checked;
-        const stripHyphens = document.getElementById("stripHyphens").checked;
-        const forceAll = document.getElementById("forceAllMalayalam").checked;
-
-        const loadingTask = pdfjsLib.getDocument({
-          data: arrayBuffer.slice(0),
-          fontExtraProperties: true
-        });
-        const pdf = await loadingTask.promise;
-        currentPdfDoc = pdf;
-        const totalPages = pdf.numPages;
-
-        const startInput = parseInt(document.getElementById("startPage").value, 10) || 1;
-        const endInput = parseInt(document.getElementById("endPage").value, 10) || totalPages;
-        const startPage = Math.max(1, Math.min(startInput, totalPages));
-        const endPage = Math.max(startPage, Math.min(endInput, totalPages));
-
-        const detectedFonts = new Set();
-        const extractedPages = [];
-
-        for (let pageNum = startPage; pageNum <= endPage; pageNum++) {
-          statusText.textContent = `Processing page ${pageNum} of ${endPage}...`;
-          const page = await pdf.getPage(pageNum);
-          // Ensure PDF.js loads embedded font objects into page.commonObjs
-          await page.getOperatorList();
-          const textContent = await page.getTextContent();
-          const styles = textContent.styles || {};
-
-          // Resolve real embedded font names asynchronously from page.commonObjs
-          const pageFontCache = new Map();
-          const uniqueInternalFonts = new Set(
-            textContent.items.map((it) => it.fontName).filter(Boolean)
-          );
-          await Promise.all(
-            Array.from(uniqueInternalFonts).map(
-              (internalName) =>
-                new Promise((resolve) => {
-                  const timer = setTimeout(resolve, 300);
-                  const finish = (obj) => {
-                    clearTimeout(timer);
-                    const rawName =
-                      obj && (obj.originalName || obj.name || obj.fallbackName);
-                    if (rawName && typeof rawName === "string") {
-                      pageFontCache.set(
-                        internalName,
-                        rawName.replace(/^[A-Z]{6}\+/, "")
-                      );
-                    }
-                    resolve();
-                  };
-                  try {
-                    if (page.commonObjs && page.commonObjs.has(internalName)) {
-                      finish(page.commonObjs.get(internalName));
-                    } else if (page.commonObjs) {
-                      page.commonObjs.get(internalName, finish);
-                    } else {
-                      clearTimeout(timer);
-                      resolve();
-                    }
-                  } catch {
+        await Promise.all(
+          Array.from(uniqueInternalFonts).map(
+            (internalName) =>
+              new Promise((resolve) => {
+                const timer = setTimeout(resolve, 300);
+                const finish = (obj) => {
+                  clearTimeout(timer);
+                  const rawName =
+                    obj && (obj.originalName || obj.name || obj.fallbackName);
+                  if (rawName && typeof rawName === "string") {
+                    pageFontCache.set(
+                      internalName,
+                      rawName.replace(/^[A-Z]{6}\+/, "")
+                    );
+                  }
+                  resolve();
+                };
+                try {
+                  if (page.commonObjs && page.commonObjs.has(internalName)) {
+                    finish(page.commonObjs.get(internalName));
+                  } else if (page.commonObjs) {
+                    page.commonObjs.get(internalName, finish);
+                  } else {
                     clearTimeout(timer);
                     resolve();
                   }
-                })
-            )
-          );
-
-          const resolveRealFontName = (internalName, fallbackFamily) => {
-            if (internalName && pageFontCache.has(internalName)) {
-              return pageFontCache.get(internalName);
-            }
-            return fallbackFamily || internalName || "";
-          };
-
-          const lines = [];
-          let currentLine = [];
-          let lastY = null;
-
-          for (const item of textContent.items) {
-            const str = item.str;
-            if (!str || !str.trim()) continue;
-
-            // Skip 90-degree rotated margin month tabs
-            if (Array.isArray(item.transform) && Math.abs(item.transform[1]) > 0.1) {
-              continue;
-            }
-
-            if (stripWatermarks && /syro\s*malabar\s*commission\s*for\s*liturgy/i.test(str)) {
-              continue;
-            }
-
-            const fontObj = styles[item.fontName] || {};
-            const fallbackFamily = fontObj.fontFamily || item.fontName || "";
-            const fontFamily = resolveRealFontName(item.fontName, fallbackFamily);
-            detectedFonts.add(fontFamily);
-
-            const x = Array.isArray(item.transform) ? item.transform[4] : 0;
-            const y = Array.isArray(item.transform) ? item.transform[5] : 0;
-            const fontSize = Array.isArray(item.transform)
-              ? Math.hypot(item.transform[0], item.transform[1]) || item.height || 10
-              : item.height || 10;
-            const width = item.width || fontSize * str.length * 0.5;
-
-            if (lastY !== null && Math.abs(Math.round(y) - lastY) > 4) {
-              lines.push(currentLine);
-              currentLine = [];
-            }
-            currentLine.push({ str, fontFamily, x, y, width, fontSize });
-            lastY = Math.round(y);
-          }
-          if (currentLine.length) lines.push(currentLine);
-
-          const hybridSpans = [];
-          const pageLines = lines.map((lineSpans) => {
-            lineSpans.sort((a, b) => a.x - b.x);
-            const fullLineText = lineSpans.map((s) => s.str).join("");
-            return lineSpans
-              .map((span) => {
-                if (shouldConvertSpan(span.fontFamily, span.str, forceAll)) {
-                  const profile = detectProfileFromFontAndText(span.fontFamily, fullLineText);
-                  const mal = convertLegacyAsciiToUnicode(span.str, stripHyphens, profile, span.fontFamily);
-                  const man = transliterateMalayalamToManglish(mal);
-                  const lowerFont = (span.fontFamily || "").toLowerCase();
-                  hybridSpans.push({
-                    x: span.x,
-                    y: span.y,
-                    width: span.width,
-                    fontSize: span.fontSize,
-                    isBold: lowerFont.includes("bold") || lowerFont.includes("heavy"),
-                    isItalic: lowerFont.includes("italic") || lowerFont.includes("it"),
-                    manglish: man
-                  });
-                  return mal;
+                } catch {
+                  clearTimeout(timer);
+                  resolve();
                 }
-                return span.str;
               })
-              .join("");
+          )
+        );
+
+        const resolveRealFontName = (internalName, fallbackFamily) => {
+          if (internalName && pageFontCache.has(internalName)) {
+            return pageFontCache.get(internalName);
+          }
+          return fallbackFamily || internalName || "";
+        };
+
+        const lines = [];
+        let currentLine = [];
+        let lastY = null;
+
+        for (const item of textContent.items) {
+          const str = item.str;
+          if (!str || !str.trim()) continue;
+
+          // Skip 90-degree rotated margin month tabs
+          if (Array.isArray(item.transform) && Math.abs(item.transform[1]) > 0.1) {
+            continue;
+          }
+
+          if (stripWatermarks && /syro\s*malabar\s*commission\s*for\s*liturgy/i.test(str)) {
+            continue;
+          }
+
+          const fontObj = styles[item.fontName] || {};
+          const fallbackFamily = fontObj.fontFamily || item.fontName || "";
+          const fontFamily = resolveRealFontName(item.fontName, fallbackFamily);
+          detectedFonts.add(fontFamily);
+
+          const x = Array.isArray(item.transform) ? item.transform[4] : 0;
+          const y = Array.isArray(item.transform) ? item.transform[5] : 0;
+          const fontSize = Array.isArray(item.transform)
+            ? Math.hypot(item.transform[0], item.transform[1]) || item.height || 10
+            : item.height || 10;
+          const width = item.width || fontSize * str.length * 0.5;
+
+          if (lastY !== null && Math.abs(Math.round(y) - lastY) > 4) {
+            lines.push(currentLine);
+            currentLine = [];
+          }
+          currentLine.push({ str, fontFamily, x, y, width, fontSize });
+          lastY = Math.round(y);
+        }
+        if (currentLine.length) lines.push(currentLine);
+
+        const hybridSpans = [];
+        const pageLines = lines.map((lineSpans) => {
+          lineSpans.sort((a, b) => a.x - b.x);
+          const fullLineText = lineSpans.map((s) => s.str).join("");
+          return lineSpans
+            .map((span) => {
+              if (shouldConvertSpan(span.fontFamily, span.str, forceAll)) {
+                const profile = detectProfileFromFontAndText(span.fontFamily, fullLineText);
+                const mal = convertLegacyAsciiToUnicode(span.str, stripHyphens, profile, span.fontFamily);
+                const man = transliterateMalayalamToManglish(mal);
+                const lowerFont = (span.fontFamily || "").toLowerCase();
+                hybridSpans.push({
+                  x: span.x,
+                  y: span.y,
+                  width: span.width,
+                  fontSize: span.fontSize,
+                  isBold: lowerFont.includes("bold") || lowerFont.includes("heavy"),
+                  isItalic: lowerFont.includes("italic") || lowerFont.includes("it"),
+                  manglish: man
+                });
+                return mal;
+              }
+              return span.str;
+            })
+            .join("");
+        });
+
+        let pageText = pageLines.join("\n");
+
+        if (stripHyphens) {
+          pageText = pageText.replace(/([\u0D00-\u0D7F])-\s*\n\s*([\u0D00-\u0D7F])/g, "$1$2");
+          pageText = pageText.replace(/([\u0D00-\u0D7F])-([\u0D00-\u0D7F])/g, "$1$2");
+        }
+
+        if (pageText.trim()) {
+          const cleanMal = pageText.trim();
+          extractedPages.push({
+            pageNum,
+            malayalam: cleanMal,
+            manglish: transliterateMalayalamToManglish(cleanMal),
+            spans: hybridSpans
           });
-
-          let pageText = pageLines.join("\n");
-
-          if (stripHyphens) {
-            pageText = pageText.replace(/([\u0D00-\u0D7F])-\s*\n\s*([\u0D00-\u0D7F])/g, "$1$2");
-            pageText = pageText.replace(/([\u0D00-\u0D7F])-([\u0D00-\u0D7F])/g, "$1$2");
-          }
-
-          if (pageText.trim()) {
-            const cleanMal = pageText.trim();
-            extractedPages.push({
-              pageNum,
-              malayalam: cleanMal,
-              manglish: transliterateMalayalamToManglish(cleanMal),
-              spans: hybridSpans
-            });
-          }
         }
-
-        currentPagesData = extractedPages;
-
-        if (extractedPages.length === 0) {
-          statusText.innerHTML = '<span class="error">No extractable text found.</span>';
-          malayalamOutput.value = "";
-          manglishOutput.value = "";
-        } else {
-          statusText.textContent = `Done! Processed pages ${startPage}–${endPage} of ${totalPages}.`;
-          syncCombinedFromPages();
-        }
-
-        applyActiveViewMode();
-        renderDetectedFonts(detectedFonts);
-        enableActionButtons();
       }
 
-      // =========================================================================
-      // 7. LOAD PDF.JS MODULE LAST SO UI ALWAYS WORKS
-      // =========================================================================
-      if (window.location.protocol === "file:") {
-        statusText.innerHTML =
-          '<span class="error">Opened via file:// — browsers block local .mjs modules here. Run "python -m http.server 8000" or open on GitHub Pages (or use Option B Paste right now).</span>';
+      currentPagesData = extractedPages;
+
+      if (extractedPages.length === 0) {
+        statusText.innerHTML = '<span class="error">No extractable text found.</span>';
+        malayalamOutput.value = "";
+        manglishOutput.value = "";
       } else {
-        try {
-          pdfjsLib = await import("./pdf.mjs");
-          pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdf.worker.mjs";
-          loadExternalMaps();
-          statusText.textContent = "Ready. Drop a PDF or paste copied text to begin.";
-        } catch (err) {
-          console.error("Failed to load ./pdf.mjs:", err);
-          statusText.innerHTML = `<span class="error">Could not load ./pdf.mjs (${err.message}). Make sure pdf.mjs and pdf.worker.mjs are in the same folder.</span>`;
-        }
+        statusText.textContent = `Done! Processed pages ${startPage}–${endPage} of ${totalPages}.`;
+        syncCombinedFromPages();
       }
+
+      applyActiveViewMode();
+      renderDetectedFonts(detectedFonts);
+      enableActionButtons();
+    }
+
+    // =========================================================================
+    // 7. LOAD PDF.JS MODULE LAST SO UI ALWAYS WORKS
+    // =========================================================================
+    if (window.location.protocol === "file:") {
+      statusText.innerHTML =
+        '<span class="error">Opened via file:// — browsers block local .mjs modules here. Run "python -m http.server 8000" or open on GitHub Pages (or use Option B Paste right now).</span>';
+    } else {
+      try {
+        pdfjsLib = await import("./pdf.mjs");
+        pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdf.worker.mjs";
+        loadExternalMaps();
+        statusText.textContent = "Ready. Drop a PDF or paste copied text to begin.";
+      } catch (err) {
+        console.error("Failed to load ./pdf.mjs:", err);
+        statusText.innerHTML = `<span class="error">Could not load ./pdf.mjs (${err.message}). Make sure pdf.mjs and pdf.worker.mjs are in the same folder.</span>`;
+      }
+    }
   </script>
 </body>
 
