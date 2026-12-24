@@ -1346,13 +1346,23 @@
         const styles = textContent.styles || {};
 
         const resolveRealFontName = (internalName, fallbackFamily) => {
-          if (internalName && page.commonObjs && page.commonObjs.has(internalName)) {
-            const obj = page.commonObjs.get(internalName);
-            if (obj && obj.name) {
-              return obj.name.replace(/^[A-Z]{6}\+/, "");
+          const checkStore = (store) => {
+            if (store && internalName && store.has(internalName)) {
+              const obj = store.get(internalName);
+              const rawName = obj && (obj.name || obj.originalName || obj.fallbackName);
+              if (rawName && typeof rawName === "string") {
+                return rawName.replace(/^[A-Z]{6}\+/, "");
+              }
             }
-          }
-          return fallbackFamily || internalName || "";
+            return null;
+          };
+          return (
+            checkStore(page.commonObjs) ||
+            checkStore(page.objs) ||
+            fallbackFamily ||
+            internalName ||
+            ""
+          );
         };
 
         const lines = [];
