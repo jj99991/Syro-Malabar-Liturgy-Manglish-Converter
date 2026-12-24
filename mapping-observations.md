@@ -107,3 +107,7 @@ Finally, four regex passes clean up PDF typesetting artifacts that happen *outsi
 2. **Justified single-syllable spacing:** Collapses runs of 3+ spaced Malayalam syllables—including conjuncts (`സ്യ`, `ങ്ങ`, `ക്കു`, `ത്യ`) and ZWJ chillus (`ള്‍`)—emitted by InDesign justified paragraphs.
 3. **Mid-word line breaks starting with a matra:** Joins lines broken right before a dependent vowel sign (`ലോകരക്ഷകന\nായി` → `ലോകരക്ഷകനായി`).
 4. **Missing spaces after punctuation:** Inserts a space between `.`, `,`, `;`, `:`, `!`, `?` and an immediately following Malayalam character (`കാർമി.കർത്താവായ` → `കാർമി. കർത്താവായ`).
+
+### Pre-Stage-1 Fix: Collapsing Spaced Raw ASCII (`collapseSpacedAscii()`)
+- **Why post-Stage-1 wasn't enough:** On justified InDesign lines like `B i w k n ¨ t ¸ m Ä a p X ð A h c p s S` or `Dt ] £ n ¡ s¸ S p I bn ñ .`, the **raw ASCII** itself contains spaces separating **pre-base vowel signs (`s`, `t`)** from their consonants. Waiting until after Stage 1 meant `t ¸` had already converted into `േ` + space + `പ്പ` instead of `പ്പേ`.
+- **Fix:** Added `collapseSpacedAscii()` *before* `convertLegacyAsciiToUnicode()` to collapse runs of 4+ single space-separated non-space tokens back together so pre-base vowels remain attached to their consonants and reorder correctly (`t¸mÄ` → `പ്പോൾ`, `sS` → `ടെ`, `thïn` → `വേണ്ടി`).
