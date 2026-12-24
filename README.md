@@ -254,6 +254,20 @@ If you encounter a word or character that converts improperly from an official C
 
 ---
 
+## Big Shoutout to Swathanthra Malayalam Computing (SMC)
+
+> [!TIP]
+> A huge, heartfelt thank you to **[Swathanthra Malayalam Computing (SMC)](https://smc.org.in/)** — the incredible open-source collective behind **`payyans-go`**, the Payyans legacy ASCII-to-Unicode conversion maps, and so much of the modern Malayalam computing ecosystem!
+
+Without SMC's years of community-driven engineering, fonts, and carefully curated conversion maps, tools like this converter simply wouldn't exist.
+
+- **Explore their projects:** [SMC Projects — smc.org.in/projects](https://smc.org.in/projects/) — fonts, keyboards, OCR, speech tools, spell checkers, transliteration engines, and more.
+- **Featured Project — Learn to Write Malayalam (Malayalam Mash):** If you (like me!) are learning to read and write Malayalam script, check out SMC's interactive handwriting tutor:
+  - 🌐 **Try it live:** [Learn to Write Malayalam | Malayalam Mash](https://learn.smc.org.in/letter/%E0%B4%85/)
+  - 💻 **Source code:** [SMC / mlmash · GitLab](https://gitlab.com/smc/mlmash)
+
+---
+
 ## Attributions & Resources Used
 
 - **Liturgical Source Texts:** Syro-Malabar Major Archiepiscopal Commission for Liturgy — Source of the official Malayalam liturgical texts and Taksa publications.
