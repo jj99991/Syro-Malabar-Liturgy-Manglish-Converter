@@ -493,12 +493,15 @@
 
     .hl-backdrop {
       position: absolute;
-      inset: 0;
+      top: 0;
+      left: 0;
+      bottom: 0;
       overflow: hidden;
       pointer-events: none;
       white-space: pre-wrap;
       word-wrap: break-word;
       overflow-wrap: break-word;
+      box-sizing: border-box;
       color: transparent;
       background: #ffffff;
       padding: 14px;
@@ -1273,8 +1276,12 @@
       const cs = window.getComputedStyle(textarea);
       backdrop.style.fontFamily = cs.fontFamily;
       backdrop.style.fontSize = cs.fontSize;
+      backdrop.style.fontWeight = cs.fontWeight;
       backdrop.style.lineHeight = cs.lineHeight;
+      backdrop.style.letterSpacing = cs.letterSpacing;
+      backdrop.style.wordSpacing = cs.wordSpacing;
       backdrop.style.padding = cs.padding;
+      backdrop.style.width = `${textarea.clientWidth}px`;
 
       textarea.parentNode.insertBefore(wrap, textarea);
       wrap.appendChild(backdrop);
@@ -1307,6 +1314,7 @@
       const hit = escapeHtmlText(val.slice(start, end));
       const after = escapeHtmlText(val.slice(end));
       backdrop.innerHTML = `${before}<mark class="hl-mark">${hit}</mark>${after}\n`;
+      backdrop.style.width = `${textarea.clientWidth}px`;
       backdrop.scrollTop = textarea.scrollTop;
       backdrop.scrollLeft = textarea.scrollLeft;
     }
