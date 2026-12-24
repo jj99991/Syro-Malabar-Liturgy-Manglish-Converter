@@ -1536,6 +1536,8 @@
           const pdfPage = pages[pageObj.pageNum - 1];
           if (!pdfPage) continue;
 
+          const spansToDraw = [];
+
           for (const span of pageObj.spans) {
             if (!span.manglish || !span.manglish.trim()) continue;
             const font =
@@ -1551,7 +1553,7 @@
             const maskHeight = Math.max(span.fontSize * 1.18, 6);
             const maskY = span.y - span.fontSize * 0.25;
 
-            // Mask original legacy Malayalam glyph area
+            // Pass 1: mask original legacy Malayalam glyph area
             pdfPage.drawRectangle({
               x: span.x - 1,
               y: maskY,
@@ -1575,12 +1577,17 @@
               ? rgb(span.color.r, span.color.g, span.color.b)
               : rgb(0.08, 0.08, 0.08);
 
-            pdfPage.drawText(safeText, {
-              x: span.x,
-              y: span.y,
-              size: drawSize,
-              font,
-              color: drawColor
+            spansToDraw.push({ safeText, x: span.x, y: span.y, size: drawSize, font, color: drawColor });
+          }
+
+          // Pass 2: draw all Manglish text on top so adjacent white masks never clip neighboring letters
+          for (const t of spansToDraw) {
+            pdfPage.drawText(t.safeText, {
+              x: t.x,
+              y: t.y,
+              size: t.size,
+              font: t.font,
+              color: t.color
             });
             replacedCount++;
           }
