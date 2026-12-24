@@ -1345,6 +1345,19 @@
       if (stripWatermarks) {
         cleaned = cleaned.replace(/syro\s*malabar\s*commission\s*for\s*liturgy/gi, "");
       }
+      if (isAlreadyUnicodeMalayalam(cleaned)) {
+        const unicodeText = stripHyphens
+          ? cleaned.replace(/([\u0D00-\u0D7F])-\s*\n?\s*([\u0D00-\u0D7F])/g, "$1$2")
+          : cleaned;
+        const manglishText = transliterateMalayalamToManglish(unicodeText);
+        malayalamOutput.value = unicodeText;
+        manglishOutput.value = manglishText;
+        parsePagesFromCombinedText();
+        applyActiveViewMode();
+        statusText.textContent = "Converted pasted Unicode Malayalam text (skipped Stage 1 legacy decoding)!";
+        enableActionButtons();
+        return;
+      }
       const detectedProfile = detectProfileFromFontAndText("", cleaned);
       const unicodeText = convertLegacyAsciiToUnicode(cleaned, stripHyphens, detectedProfile);
       const manglishText = transliterateMalayalamToManglish(unicodeText);
@@ -1552,6 +1565,10 @@
       return forceAll;
     }
 
+    function isAlreadyUnicodeMalayalam(str = "") {
+      return /[\u0D00-\u0D7F]/.test(str);
+    }
+
     async function processPdf(arrayBuffer) {
       statusText.textContent = "Parsing PDF pages...";
       const stripWatermarks = document.getElementById("stripWatermarks").checked;
@@ -1672,6 +1689,20 @@
           const fullLineText = lineSpans.map((s) => s.str).join("");
           return lineSpans
             .map((span) => {
+              if (isAlreadyUnicodeMalayalam(span.str)) {
+                const man = transliterateMalayalamToManglish(span.str);
+                const lowerFont = (span.fontFamily || "").toLowerCase();
+                hybridSpans.push({
+                  x: span.x,
+                  y: span.y,
+                  width: span.width,
+                  fontSize: span.fontSize,
+                  isBold: lowerFont.includes("bold") || lowerFont.includes("heavy"),
+                  isItalic: lowerFont.includes("italic") || lowerFont.includes("it"),
+                  manglish: man
+                });
+                return span.str;
+              }
               if (shouldConvertSpan(span.fontFamily, span.str, forceAll)) {
                 const profile = detectProfileFromFontAndText(span.fontFamily, fullLineText);
                 const mal = convertLegacyAsciiToUnicode(span.str, stripHyphens, profile, span.fontFamily);
