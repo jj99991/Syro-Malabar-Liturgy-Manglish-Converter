@@ -1389,7 +1389,8 @@
       const forceAll = document.getElementById("forceAllMalayalam").checked;
 
       const loadingTask = pdfjsLib.getDocument({
-        data: arrayBuffer.slice(0)
+        data: arrayBuffer.slice(0),
+        fontExtraProperties: true
       });
       const pdf = await loadingTask.promise;
       currentPdfDoc = pdf;
