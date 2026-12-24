@@ -1,5 +1,8 @@
+# Never commit liturgical PDFs, sample pages, or generated outputs
+*.pdf
+*.doc
+*.docx
+*_manglish.*
+
+# Local analysis / text dumps
 Malayalam Liturgy Files Font Analysis.txt
-4d7c8-piravithirunal-christmas-liturgical-text-2025_hybrid_manglish.pdf
-4d7c8-piravithirunal-christmas-liturgical-text-2025.pdf
-piravithirunnal unicode.pdf
-akhil-mrigaththr.pdf
