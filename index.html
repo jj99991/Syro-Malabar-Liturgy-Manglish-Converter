@@ -1568,12 +1568,16 @@
               drawSize = Math.max(4, drawSize * (boxWidth / measuredWidth));
             }
 
+            const drawColor = span.color
+              ? rgb(span.color.r, span.color.g, span.color.b)
+              : rgb(0.08, 0.08, 0.08);
+
             pdfPage.drawText(safeText, {
               x: span.x,
               y: span.y,
               size: drawSize,
               font,
-              color: rgb(0.08, 0.08, 0.08)
+              color: drawColor
             });
             replacedCount++;
           }
@@ -1689,10 +1693,78 @@
       for (let pageNum = startPage; pageNum <= endPage; pageNum++) {
         statusText.textContent = `Processing page ${pageNum} of ${endPage}...`;
         const page = await pdf.getPage(pageNum);
-        // Ensure PDF.js loads embedded font objects into page.commonObjs
-        await page.getOperatorList();
+        // Ensure PDF.js loads embedded font objects into page.commonObjs and capture fill colors
+        const opList = await page.getOperatorList();
         const textContent = await page.getTextContent();
         const styles = textContent.styles || {};
+
+        const extractTextFillColors = (ops, OPS) => {
+          const colors = [];
+          const stateStack = [];
+          let currentColor = { r: 0.08, g: 0.08, b: 0.08 };
+
+          const parseHex = (hex) => {
+            const h = hex.replace("#", "");
+            if (h.length === 6) {
+              return {
+                r: parseInt(h.slice(0, 2), 16) / 255,
+                g: parseInt(h.slice(2, 4), 16) / 255,
+                b: parseInt(h.slice(4, 6), 16) / 255
+              };
+            }
+            if (h.length === 3) {
+              return {
+                r: parseInt(h[0] + h[0], 16) / 255,
+                g: parseInt(h[1] + h[1], 16) / 255,
+                b: parseInt(h[2] + h[2], 16) / 255
+              };
+            }
+            return currentColor;
+          };
+
+          const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+          for (let i = 0; i < ops.fnArray.length; i++) {
+            const fn = ops.fnArray[i];
+            const args = ops.argsArray[i];
+            if (fn === OPS.save) {
+              stateStack.push({ ...currentColor });
+            } else if (fn === OPS.restore) {
+              if (stateStack.length) currentColor = stateStack.pop();
+            } else if (fn === OPS.setFillRGBColor && args && args.length >= 1) {
+              if (typeof args[0] === "string") {
+                currentColor = parseHex(args[0]);
+              } else if (args.length >= 3) {
+                const maxVal = Math.max(args[0], args[1], args[2]) > 1 ? 255 : 1;
+                currentColor = {
+                  r: clamp01(args[0] / maxVal),
+                  g: clamp01(args[1] / maxVal),
+                  b: clamp01(args[2] / maxVal)
+                };
+              }
+            } else if (fn === OPS.setFillGray && args && args.length >= 1) {
+              const g = clamp01(args[0]);
+              currentColor = { r: g, g, b: g };
+            } else if (fn === OPS.setFillCMYKColor && args && args.length >= 4) {
+              const [c, m, y, k] = args;
+              currentColor = {
+                r: clamp01((1 - c) * (1 - k)),
+                g: clamp01((1 - m) * (1 - k)),
+                b: clamp01((1 - y) * (1 - k))
+              };
+            } else if (
+              fn === OPS.showText ||
+              fn === OPS.showSpacedText ||
+              fn === OPS.nextLineShowText ||
+              fn === OPS.nextLineSetSpacingShowText
+            ) {
+              colors.push({ ...currentColor });
+            }
+          }
+          return colors;
+        };
+
+        const opTextColors = pdfjsLib.OPS ? extractTextFillColors(opList, pdfjsLib.OPS) : [];
 
         // Resolve real embedded font names asynchronously from page.commonObjs
         const pageFontCache = new Map();
@@ -1743,10 +1815,14 @@
         const lines = [];
         let currentLine = [];
         let lastY = null;
+        let opColorIdx = 0;
 
         for (const item of textContent.items) {
           const str = item.str;
-          if (!str || !str.trim()) continue;
+          if (!str) continue;
+          const spanColor = opTextColors[opColorIdx] || { r: 0.08, g: 0.08, b: 0.08 };
+          opColorIdx++;
+          if (!str.trim()) continue;
 
           // Skip 90-degree rotated margin month tabs
           if (Array.isArray(item.transform) && Math.abs(item.transform[1]) > 0.1) {
@@ -1773,7 +1849,7 @@
             lines.push(currentLine);
             currentLine = [];
           }
-          currentLine.push({ str, fontFamily, x, y, width, fontSize });
+          currentLine.push({ str, fontFamily, x, y, width, fontSize, color: spanColor });
           lastY = Math.round(y);
         }
         if (currentLine.length) lines.push(currentLine);
@@ -1794,6 +1870,7 @@
                   fontSize: span.fontSize,
                   isBold: lowerFont.includes("bold") || lowerFont.includes("heavy"),
                   isItalic: lowerFont.includes("italic") || lowerFont.includes("it"),
+                  color: span.color,
                   manglish: man
                 });
                 return span.str;
@@ -1810,6 +1887,7 @@
                   fontSize: span.fontSize,
                   isBold: lowerFont.includes("bold") || lowerFont.includes("heavy"),
                   isItalic: lowerFont.includes("italic") || lowerFont.includes("it"),
+                  color: span.color,
                   manglish: man
                 });
                 return mal;
