@@ -1148,6 +1148,100 @@
     attachGroupSyncScroll([malayalamOutput, manglishOutput]);
 
     // =========================================================================
+    // 3b. CROSS-COLUMN SELECTION SYNC (HIGHLIGHT IN ONE -> HIGHLIGHT IN OTHER)
+    // =========================================================================
+    let isSyncingSelection = false;
+
+    function findMatchingManglishRange(malText, manText, selStart, selEnd) {
+      const beforeMan = transliterateMalayalamToManglish(malText.slice(0, selStart));
+      const selectedMan = transliterateMalayalamToManglish(malText.slice(selStart, selEnd));
+      if (!selectedMan.trim()) return null;
+
+      const approxPos = beforeMan.length;
+      const searchFrom = Math.max(0, approxPos - 25);
+      const foundIdx = manText.indexOf(selectedMan, searchFrom);
+      if (foundIdx !== -1 && foundIdx <= approxPos + 40) {
+        return [foundIdx, foundIdx + selectedMan.length];
+      }
+      // Fallback: proportional position clamped to valid range
+      const fallbackStart = Math.min(approxPos, manText.length);
+      const fallbackEnd = Math.min(fallbackStart + selectedMan.length, manText.length);
+      return [fallbackStart, fallbackEnd];
+    }
+
+    function findMatchingMalayalamRange(malText, manText, selStart, selEnd) {
+      const selectedMan = manText.slice(selStart, selEnd);
+      if (!selectedMan.trim()) return null;
+
+      // Walk token-by-token through malText to map Manglish offsets back to Malayalam offsets
+      const tokenRegex = /[\u0D00-\u0D7F\u200D]+|[^\u0D00-\u0D7F\u200D]+/g;
+      let manPos = 0;
+      let matchStart = -1;
+      let matchEnd = -1;
+      let m;
+
+      while ((m = tokenRegex.exec(malText)) !== null) {
+        const malTok = m[0];
+        const manTok = transliterateMalayalamToManglish(malTok);
+        const tokManStart = manPos;
+        const tokManEnd = manPos + manTok.length;
+
+        if (tokManEnd > selStart && tokManStart < selEnd) {
+          if (matchStart === -1) matchStart = m.index;
+          matchEnd = m.index + malTok.length;
+        }
+        manPos = tokManEnd;
+        if (manPos >= selEnd && matchStart !== -1) break;
+      }
+
+      if (matchStart !== -1 && matchEnd > matchStart) {
+        return [matchStart, matchEnd];
+      }
+      return null;
+    }
+
+    function attachCrossColumnHighlight(malBox, manBox) {
+      if (!malBox || !manBox) return;
+
+      const syncFromMal = () => {
+        if (isSyncingSelection) return;
+        const start = malBox.selectionStart;
+        const end = malBox.selectionEnd;
+        if (start === end) return;
+        const range = findMatchingManglishRange(malBox.value, manBox.value, start, end);
+        if (!range) return;
+        isSyncingSelection = true;
+        try {
+          manBox.setSelectionRange(range[0], range[1]);
+        } finally {
+          isSyncingSelection = false;
+        }
+      };
+
+      const syncFromMan = () => {
+        if (isSyncingSelection) return;
+        const start = manBox.selectionStart;
+        const end = manBox.selectionEnd;
+        if (start === end) return;
+        const range = findMatchingMalayalamRange(malBox.value, manBox.value, start, end);
+        if (!range) return;
+        isSyncingSelection = true;
+        try {
+          malBox.setSelectionRange(range[0], range[1]);
+        } finally {
+          isSyncingSelection = false;
+        }
+      };
+
+      malBox.addEventListener("mouseup", syncFromMal);
+      malBox.addEventListener("keyup", syncFromMal);
+      manBox.addEventListener("mouseup", syncFromMan);
+      manBox.addEventListener("keyup", syncFromMan);
+    }
+
+    attachCrossColumnHighlight(malayalamOutput, manglishOutput);
+
+    // =========================================================================
     // 4. LAZY PDF PAGE CANVAS RENDERER
     // =========================================================================
     async function renderPdfPageToCanvas(pageNum, canvas, statusLabel) {
@@ -1339,6 +1433,7 @@
         manCol.appendChild(manBox);
 
         attachGroupSyncScroll([pdfWrapper, malBox, manBox]);
+        attachCrossColumnHighlight(malBox, manBox);
 
         malBox.addEventListener("input", () => {
           currentPagesData[idx].malayalam = malBox.value;
