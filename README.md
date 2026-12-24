@@ -18,6 +18,7 @@ A 100% client-side static web application designed to convert official Malayalam
 - [Quick Start & User Guide](#quick-start--user-guide)
 - [Configuring Cleanup, Verification & Export](#configuring-cleanup-verification--export)
 - [Architecture & Processing Pipeline](#architecture--processing-pipeline)
+- [Design & Development Decisions](#design--development-decisions)
 - [Repository File Structure](#repository-file-structure)
 - [Project Scope & Known Limitations](#project-scope--known-limitations)
 - [AI Development Disclosure & Contributing](#ai-development-disclosure--contributing)
@@ -77,10 +78,11 @@ python -m http.server 8000
 
 ## Configuring Cleanup, Verification & Export
 
-1. **Font Layout Selector (`Auto-detect` default):** Automatically switches between **Panchangam / Holy Week — `ML-TTRevathi`** (`h` = `വ`, `e` = `റ`) and **Taksa / Sacraments — `ML-TTKarthika`** (`e` = `വ`, `h` = `റ`) character layouts, with a manual override if needed.
-2. **Cleanup Checkboxes:** Keep **Strip watermarks** and **Remove soft hyphens** checked to remove repeating `Syro Malabar Commission for Liturgy` watermarks and rejoin hyphenated words.
-3. **Page Range Filter (`Pages: Start to End`):** Optional filter to skip English decrees/front matter or trailing blank pages. Enter start and end page numbers and click **Apply**.
-4. **3-Column Verification & Editing:**
+1. **PDF Fonts Captured by PDF.js:** Directly below the upload/paste area, the app lists every **real embedded font name** detected in the PDF (e.g., `FML-Revathi`, `FML-TTRevathi-Bold`, `MLW-TTRevathi-Normal`, `TimesNewRomanPSMT`) along with the total font count. This makes it easy to inspect how a PDF was produced and verify that font-aware conversion is targeting the right fonts.
+2. **Font Layout Selector (`Auto-detect` default):** Automatically selects the matching external Payyans `.map` file from `maps/` based on each span's real PDF font name (`ML-TTRevathi.map`, `ML-TTKarthika.map`, `ML-TTAmbili.map`, `ML-TTNandini.map`, `MLB-TTIndulekha.map`), with a manual override between **Panchangam / Holy Week (`ML-TTRevathi`)** and **Taksa / Sacraments (`ML-TTKarthika`)**.
+3. **Cleanup Checkboxes:** Keep **Strip watermarks** and **Remove soft hyphens** checked to remove repeating `Syro Malabar Commission for Liturgy` watermarks and rejoin hyphenated words.
+4. **Page Range Filter (`Pages: Start to End`):** Optional filter to skip English decrees/front matter or trailing blank pages. Enter start and end page numbers and click **Apply**.
+5. **3-Column Verification & Editing:**
 
    | Column | Content | Description |
    | :--- | :--- | :--- |
@@ -88,13 +90,14 @@ python -m http.server 8000
    | **Middle** | Malayalam Unicode | Editable Stage 1 output—fix swapped characters or rare ligatures directly and click **Re-transliterate Page →** (or **Update Manglish →** in continuous view). |
    | **Right** | Manglish Transliteration | Final phonetic English transliteration with proportional scroll syncing. |
 
-5. **Export Options:**
+6. **Export Options:**
 
    | Action | Output |
    | :--- | :--- |
    | **Copy Manglish** | Copies the transliterated text directly to your clipboard. |
    | **Download `.TXT`** | Saves a plain UTF-8 file (`<filename>_manglish.txt`). |
    | **Download `.DOC`** | Saves a Microsoft Word-compatible document (`<filename>_manglish.doc`). |
+   | **Download Hybrid PDF** | Generates `<filename>_hybrid_manglish.pdf` using `pdf-lib`: keeps the original PDF layout, graphics, borders, and English text intact while masking each legacy Malayalam span and overlaying auto-scaled Manglish text. |
 
 ---
 
@@ -117,25 +120,36 @@ Legacy `ML-TT` fonts store pre-base vowel signs (`െ`, `േ`, `ൈ`) *before* t
                     v                                   |
 +---------------------------------------+               |
 |         Mozilla PDF.js Engine         |               |
+|  - fontExtraProperties: true          |               |
+|  - Load page fonts via commonObjs     |               |
+|  - Strip 6-letter subset prefixes     |               |
 |  - Render page canvas (Left Column)   |               |
 |  - Extract text & bounding boxes      |               |
-|  - Inspect font-family metadata       |               |
 +-------------------+-------------------+               |
                     |                                   |
                     +-----------------+-----------------+
                                       |
                                       v
 +------------------------------------------------------------------------+
+|           FONT INSPECTION & EXTERNAL MAP SELECTION (./maps/)           |
+|  - Display all captured real font names in "PDF Fonts" panel           |
+|  - Match span font name to libindic/Payyans .map file:                 |
+|      ML-TTRevathi.map | ML-TTKarthika.map | ML-TTAmbili.map            |
+|      ML-TTNandini.map | MLB-TTIndulekha.map                            |
+|  - Layer official .map rules over built-in fallback maps               |
++-------------------------------------+----------------------------------+
+                                      |
+                                      v
++------------------------------------------------------------------------+
 |                   PRE-PROCESSING & CLEANUP                             |
 |  - Strip recurring "Syro Malabar Commission for Liturgy" watermarks    |
 |  - Remove soft line-wrap hyphens & rejoin split words                  |
-|  - Auto-detect font layout (ML-TTRevathi vs. ML-TTKarthika)            |
 +-------------------------------------+----------------------------------+
                                       |
                                       v
 +------------------------------------------------------------------------+
 |            STAGE 1: LEGACY ASCII -> MALAYALAM UNICODE                  |
-|  - Apply ML-TTKarthika / ML-TTRevathi character mapping tables         |
+|  - Apply selected Payyans/libindic character mapping table             |
 |  - Reorder pre-base vowel signs (െ, േ, ൈ) into Unicode order           |
 |  - Resolve conjuncts and chillu forms (U+0D00 - U+0D7F)                |
 +-------------------------------------+----------------------------------+
@@ -145,6 +159,7 @@ Legacy `ML-TT` fonts store pre-base vowel signs (`െ`, `േ`, `ൈ`) *before* t
 |             STAGE 2: MALAYALAM UNICODE -> MANGLISH                     |
 |  - Editable Middle Column allows manual fixes + re-transliteration     |
 |  - Phonetic transliteration into English alphabet                      |
+|  - Record per-span bbox (x, y, width, fontSize, bold/italic)           |
 +-------------------------------------+----------------------------------+
                                       |
                                       v
@@ -152,24 +167,41 @@ Legacy `ML-TT` fonts store pre-base vowel signs (`െ`, `േ`, `ൈ`) *before* t
 |                   3-COLUMN VERIFICATION & EXPORT                       |
 |   [PDF Page Image]  |  [Malayalam Unicode]  |  [Manglish Output]       |
 |                                                                        |
-|         Export: Copy to Clipboard  |  .TXT (UTF-8)  |  .DOC (Word)     |
+|   Export: Copy  |  .TXT (UTF-8)  |  .DOC (Word)  |  Hybrid PDF         |
+|                                                  (pdf-lib overlay)     |
 +------------------------------------------------------------------------+
 ```
+
+---
+
+## Design & Development Decisions
+
+These key architectural choices shaped the current iteration of the tool:
+
+- **Zero-Build, Offline-Capable Vendoring:** All runtime dependencies—`pdf.mjs`, `pdf.worker.mjs`, and `pdf-lib.esm.min.js`—are vendored directly in the repository instead of loaded from CDNs. This avoids network dependencies, pins exact library versions, and allows the entire app to be hosted cleanly on GitHub Pages or served locally with `python -m http.server`. Only the minified ES module build of `pdf-lib` (`pdf-lib.esm.min.js`) is kept.
+- **Resolving Real Embedded PDF Font Names:** `textContent.styles[item.fontName].fontFamily` in PDF.js only returns generic CSS fallback families (`sans-serif` / `serif`), which made font-aware conversion blind to the actual fonts inside the PDF. Enabling `fontExtraProperties: true` in `pdfjsLib.getDocument(...)`, calling `page.getOperatorList()`, and asynchronously resolving each font via `page.commonObjs.get(internalName, callback)` (stripping `ABCDEF+` subset prefixes) exposes the true embedded names (e.g., `FML-Revathi`, `MLW-TTRevathi-Normal`, `TimesNewRomanPSMT`).
+- **Dynamic External `.map` Loading:** Rather than maintaining a single monolithic hand-typed table (which led to subtle bugs like swapped `d`/`e` = `റ`/`ല` and duplicate keys silently overwriting each other), the app fetches and parses official `libindic/unicode-conversion-maps` `.map` files from `./maps/` at runtime. Each loaded map is layered over the built-in fallback table so official rules always take precedence while retaining rare MacRoman symbol fallbacks.
+- **Hybrid PDF Overlay Over Raw Stream Rewriting:** Directly rewriting legacy Malayalam strings inside a PDF's raw content stream is fragile because legacy fonts are subsetted without Latin glyphs, PDFs have no automatic reflow, and Manglish text is usually wider than the equivalent Malayalam glyphs. Using `pdf-lib` to mask each legacy Malayalam span's bounding box and draw WinAnsi-safe, auto-scaled Manglish text (matching bold/italic style and stripping invisible control characters like ZWJ `U+200D` before measuring/drawing) preserves original borders, colors, page numbers, and English text reliably in the browser.
+- **Handling InDesign/PageMaker vs. Microsoft Print to PDF:** Analysis of official PDFs (using SumatraPDF) showed that Adobe InDesign and PageMaker preserve real font names (`FML-Revathi`, `ML-Revathi`, `TimesNewRomanPSMT`), whereas **Microsoft: Print To PDF** flattens and anonymizes all fonts into `CIDFont+F1..F11`. Content-based heuristics and the manual Font Layout selector remain in place as fallbacks for anonymized PDFs.
+- **Two-Stage Conversion with Editable Verification:** Keeping **Legacy ASCII → Malayalam Unicode → Manglish** as two visible stages lets users visually compare against the original PDF page, fix occasional encoding mismatches directly in Malayalam Unicode, and re-transliterate cleanly.
 
 ---
 
 ## Repository File Structure
 
 ```text
-Syro-Malabar-Liturgy-Manglish-Converter-main/
-├── index.html       # Complete static web app (UI, styles, cleanup, Stage 1 & Stage 2 engines)
-├── pdf.mjs          # Mozilla PDF.js ES module (client-side PDF parsing & rendering)
-├── pdf.worker.mjs   # Mozilla PDF.js background worker script
-└── README.md        # Project documentation and user guide
+Syro-Malabar-Liturgy-Manglish-Converter/
+├── index.html          # Static web app (UI, styles, font inspector, Stage 1 & 2, Hybrid PDF export)
+├── pdf.mjs             # Mozilla PDF.js ES module (client-side PDF parsing & rendering)
+├── pdf.worker.mjs      # Mozilla PDF.js background worker script
+├── pdf-lib.esm.min.js  # Vendored pdf-lib ES module build (client-side Hybrid PDF generation)
+├── maps/               # libindic / Payyans ASCII-to-Unicode conversion maps (.map files)
+├── LICENSE             # GNU Affero General Public License v3.0 (AGPL-3.0)
+└── README.md           # Project documentation and user guide
 ```
 
 > [!NOTE]
-> `index.html`, `pdf.mjs`, and `pdf.worker.mjs` must remain in the same directory so the browser can resolve the relative ES module import (`./pdf.mjs`) when served over HTTP.
+> `index.html`, `pdf.mjs`, `pdf.worker.mjs`, `pdf-lib.esm.min.js`, and the `maps/` folder must remain in the same directory so the browser can resolve relative ES module imports and `fetch("./maps/...")` requests when served over HTTP.
 
 ---
 
