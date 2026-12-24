@@ -1063,6 +1063,12 @@
         return;
       }
 
+      const existingSpansByPage = new Map(
+        currentPagesData
+          .filter((p) => p.pageNum !== null && p.spans)
+          .map((p) => [p.pageNum, p.spans])
+      );
+
       const pageHeaderRegex = /^---\s*Page\s+(\d+)\s*---\s*$/gm;
       if (pageHeaderRegex.test(malRaw)) {
         const malParts = malRaw.split(/^---\s*Page\s+(\d+)\s*---\s*$/gm);
@@ -1072,7 +1078,12 @@
           const pageNum = parseInt(malParts[i], 10);
           const malText = (malParts[i + 1] || "").trim();
           const manText = (manParts[i + 1] || transliterateMalayalamToManglish(malText)).trim();
-          pages.push({ pageNum, malayalam: malText, manglish: manText });
+          pages.push({
+            pageNum,
+            malayalam: malText,
+            manglish: manText,
+            spans: existingSpansByPage.get(pageNum) || []
+          });
         }
         currentPagesData = pages;
       } else {
@@ -1583,92 +1594,92 @@
             : item.height || 10;
           const width = item.width || fontSize * str.length * 0.5;
 
-            if (lastY !== null && Math.abs(Math.round(y) - lastY) > 4) {
-              lines.push(currentLine);
-              currentLine = [];
-            }
-            currentLine.push({ str, fontFamily, x, y, width, fontSize });
-            lastY = Math.round(y);
+          if (lastY !== null && Math.abs(Math.round(y) - lastY) > 4) {
+            lines.push(currentLine);
+            currentLine = [];
           }
-          if (currentLine.length) lines.push(currentLine);
+          currentLine.push({ str, fontFamily, x, y, width, fontSize });
+          lastY = Math.round(y);
+        }
+        if (currentLine.length) lines.push(currentLine);
 
-          const hybridSpans = [];
-          const pageLines = lines.map((lineSpans) => {
-            lineSpans.sort((a, b) => a.x - b.x);
-            const fullLineText = lineSpans.map((s) => s.str).join("");
-            return lineSpans
-              .map((span) => {
-                if (shouldConvertSpan(span.fontFamily, span.str, forceAll)) {
-                  const profile = detectProfileFromFontAndText(span.fontFamily, fullLineText);
-                  const mal = convertLegacyAsciiToUnicode(span.str, stripHyphens, profile);
-                  const man = transliterateMalayalamToManglish(mal);
-                  const lowerFont = (span.fontFamily || "").toLowerCase();
-                  hybridSpans.push({
-                    x: span.x,
-                    y: span.y,
-                    width: span.width,
-                    fontSize: span.fontSize,
-                    isBold: lowerFont.includes("bold") || lowerFont.includes("heavy"),
-                    isItalic: lowerFont.includes("italic") || lowerFont.includes("it"),
-                    manglish: man
-                  });
-                  return mal;
-                }
-                return span.str;
-              })
-              .join("");
-          });
+        const hybridSpans = [];
+        const pageLines = lines.map((lineSpans) => {
+          lineSpans.sort((a, b) => a.x - b.x);
+          const fullLineText = lineSpans.map((s) => s.str).join("");
+          return lineSpans
+            .map((span) => {
+              if (shouldConvertSpan(span.fontFamily, span.str, forceAll)) {
+                const profile = detectProfileFromFontAndText(span.fontFamily, fullLineText);
+                const mal = convertLegacyAsciiToUnicode(span.str, stripHyphens, profile);
+                const man = transliterateMalayalamToManglish(mal);
+                const lowerFont = (span.fontFamily || "").toLowerCase();
+                hybridSpans.push({
+                  x: span.x,
+                  y: span.y,
+                  width: span.width,
+                  fontSize: span.fontSize,
+                  isBold: lowerFont.includes("bold") || lowerFont.includes("heavy"),
+                  isItalic: lowerFont.includes("italic") || lowerFont.includes("it"),
+                  manglish: man
+                });
+                return mal;
+              }
+              return span.str;
+            })
+            .join("");
+        });
 
-          let pageText = pageLines.join("\n");
+        let pageText = pageLines.join("\n");
 
-          if (stripHyphens) {
-            pageText = pageText.replace(/([\u0D00-\u0D7F])-\s*\n\s*([\u0D00-\u0D7F])/g, "$1$2");
-            pageText = pageText.replace(/([\u0D00-\u0D7F])-([\u0D00-\u0D7F])/g, "$1$2");
-          }
+        if (stripHyphens) {
+          pageText = pageText.replace(/([\u0D00-\u0D7F])-\s*\n\s*([\u0D00-\u0D7F])/g, "$1$2");
+          pageText = pageText.replace(/([\u0D00-\u0D7F])-([\u0D00-\u0D7F])/g, "$1$2");
+        }
 
-          if (pageText.trim()) {
-            const cleanMal = pageText.trim();
-            extractedPages.push({
-              pageNum,
-              malayalam: cleanMal,
+        if (pageText.trim()) {
+          const cleanMal = pageText.trim();
+          extractedPages.push({
+            pageNum,
+            malayalam: cleanMal,
             manglish: transliterateMalayalamToManglish(cleanMal),
-              spans: hybridSpans
-            });
-          }
+            spans: hybridSpans
+          });
         }
-
-        currentPagesData = extractedPages;
-
-        if (extractedPages.length === 0) {
-          statusText.innerHTML = '<span class="error">No extractable text found.</span>';
-          malayalamOutput.value = "";
-          manglishOutput.value = "";
-        } else {
-          statusText.textContent = `Done! Processed pages ${startPage}–${endPage} of ${totalPages}.`;
-          syncCombinedFromPages();
-        }
-
-        applyActiveViewMode();
-        renderDetectedFonts(detectedFonts);
-        enableActionButtons();
       }
 
-      // =========================================================================
-      // 7. LOAD PDF.JS MODULE LAST SO UI ALWAYS WORKS
-      // =========================================================================
-      if (window.location.protocol === "file:") {
-        statusText.innerHTML =
-          '<span class="error">Opened via file:// — browsers block local .mjs modules here. Run "python -m http.server 8000" or open on GitHub Pages (or use Option B Paste right now).</span>';
+      currentPagesData = extractedPages;
+
+      if (extractedPages.length === 0) {
+        statusText.innerHTML = '<span class="error">No extractable text found.</span>';
+        malayalamOutput.value = "";
+        manglishOutput.value = "";
       } else {
-        try {
-          pdfjsLib = await import("./pdf.mjs");
-          pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdf.worker.mjs";
-          statusText.textContent = "Ready. Drop a PDF or paste copied text to begin.";
-        } catch (err) {
-          console.error("Failed to load ./pdf.mjs:", err);
-          statusText.innerHTML = `<span class="error">Could not load ./pdf.mjs (${err.message}). Make sure pdf.mjs and pdf.worker.mjs are in the same folder.</span>`;
-        }
+        statusText.textContent = `Done! Processed pages ${startPage}–${endPage} of ${totalPages}.`;
+        syncCombinedFromPages();
       }
+
+      applyActiveViewMode();
+      renderDetectedFonts(detectedFonts);
+      enableActionButtons();
+    }
+
+    // =========================================================================
+    // 7. LOAD PDF.JS MODULE LAST SO UI ALWAYS WORKS
+    // =========================================================================
+    if (window.location.protocol === "file:") {
+      statusText.innerHTML =
+        '<span class="error">Opened via file:// — browsers block local .mjs modules here. Run "python -m http.server 8000" or open on GitHub Pages (or use Option B Paste right now).</span>';
+    } else {
+      try {
+        pdfjsLib = await import("./pdf.mjs");
+        pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdf.worker.mjs";
+        statusText.textContent = "Ready. Drop a PDF or paste copied text to begin.";
+      } catch (err) {
+        console.error("Failed to load ./pdf.mjs:", err);
+        statusText.innerHTML = `<span class="error">Could not load ./pdf.mjs (${err.message}). Make sure pdf.mjs and pdf.worker.mjs are in the same folder.</span>`;
+      }
+    }
   </script>
 </body>
 
