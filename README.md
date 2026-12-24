@@ -3,7 +3,7 @@
 ![100% Client-Side](https://img.shields.io/badge/client--side-100%25-blue)
 ![No Server Required](https://img.shields.io/badge/backend-none%20(static%20app)-success)
 ![Built with PDF.js](https://img.shields.io/badge/PDF%20engine-Mozilla%20PDF.js-orange)
-![License / Use](https://img.shields.io/badge/use-personal%20%26%20non--commercial-7c2d12)
+![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)
 
 > 🌐 **Live Web App (No Setup Required):** [https://jj99991.github.io/Syro-Malabar-Liturgy-Manglish-Converter/](https://jj99991.github.io/Syro-Malabar-Liturgy-Manglish-Converter/)
 
@@ -226,5 +226,12 @@ If you encounter a word or character that converts improperly from an official C
 
 - **Liturgical Source Texts:** Syro-Malabar Major Archiepiscopal Commission for Liturgy — Source of the official Malayalam liturgical texts and Taksa publications.
 - **PDF Parsing Engine:** Mozilla PDF.js (Apache License 2.0) — Used for client-side PDF text extraction, page canvas rendering, bounding-box line reconstruction, and font-family metadata inspection.
+- **Unicode Conversion Maps:** [libindic/unicode-conversion-maps at `2d4882ee79eee7b7ccd53a839a0deb3fdf39ed60`](https://github.com/libindic/unicode-conversion-maps/tree/2d4882ee79eee7b7ccd53a839a0deb3fdf39ed60) — Contains all the maps that are present in the `maps` folder.
 - **Legacy Font Mapping Reference:** Swathanthra Malayalam Computing (SMC) — Payyans (GNU GPL / LGPL) — Reference character mapping tables for converting `ML-TTKarthika` and `ML-TTRevathi` legacy ASCII encodings into standard Malayalam Unicode.
 - **Unicode Standard:** The Unicode Consortium — Malayalam Block (`U+0D00–U+0D7F`) — Standard encoding specification for Malayalam characters, chillu forms, and vowel signs.
+
+---
+
+## License
+
+This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See the [LICENSE](LICENSE) file for the full license text.
