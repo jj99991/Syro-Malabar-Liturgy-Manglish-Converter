@@ -2169,6 +2169,10 @@
           const fullLineText = lineSpans.map((s) => s.str).join("");
           return lineSpans
             .map((span) => {
+              // Preserve Wingdings symbols (e.g. 'X' = Maltese Cross ✠ in Wingdings-Regular)
+              if (/wingdings/i.test(span.fontFamily || "")) {
+                return span.str.replace(/X/g, " ✠ ");
+              }
               if (isAlreadyUnicodeMalayalam(span.str)) {
                 const man = transliterateMalayalamToManglish(span.str);
                 const lowerFont = (span.fontFamily || "").toLowerCase();
