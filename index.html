@@ -653,7 +653,7 @@
       // Shared Chillu Letters
       "³": "ൻ", "≥": "ൻ", "Â": "ൽ", "ð": "ൽ", "¬": "ൽ",
       "Ä": "ൾ", "ƒ": "ൾ", "À": "ർ", "Á": "ർ", "¿": "ർ",
-      "¬": "ൺ", "IÄ": "ൿ", "Ið": "ൿ", "I¬": "ൿ",
+      "¬": "ൺ",
 
       // Vowel Signs, Virama, Anusvara, Visarga
       "m": "ാ", "n": "ി", "o": "ീ", "p": "ു", "q": "ൂ", "r": "ൃ",
@@ -683,7 +683,7 @@
       "Ê": "സ്ഥ", "Ø": "സ്ഥ", "Ω": "മ്മ",
 
       // Post-base Subjoined Consonant Signs (Ya, Ra, Va)
-      "y": "്യ", "z": "്ര", "{": "്ര", "|": "്വ", "}": "്ര", "~": "്വ"
+      "y": "്യ", "z": "്വ", "{": "്ര", "|": "്വ", "}": "്ര", "~": "്വ"
     };
 
     // Profile A: Panchangam 2026-27 / Holy Week 2025 / FML-Revathi (d = റ, e = ല, h = വ, ¿ = യ്യ)
@@ -831,7 +831,7 @@
           }
 
           let prefixRa = "";
-          if (i < text.length && ["{", "z", "}"].includes(text[i])) {
+          if (i < text.length && text[i] === "{") {
             prefixRa = "്ര";
             i += 1;
           }
@@ -871,7 +871,7 @@
           continue;
         }
 
-        if (["{", "z", "}"].includes(text[i]) && i + 1 < text.length) {
+        if (text[i] === "{" && i + 1 < text.length) {
           i += 1;
           let cluster = "";
           for (const key of LONG_KEYS) {
