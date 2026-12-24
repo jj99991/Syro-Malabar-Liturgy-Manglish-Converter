@@ -2163,10 +2163,19 @@
         }
         if (currentLine.length) lines.push(currentLine);
 
+        const collapseSpacedAscii = (raw) => {
+          // Join runs of 4+ single non-space tokens (e.g. "B i w k n ¨ t ¸ m Ä") BEFORE Stage 1
+          // so pre-base vowel signs (s, t) stay attached to their consonant for proper reordering.
+          return raw.replace(
+            /(?:^|(?<=\s))(\S)(?: (\S)){3,}(?=\s|$)/g,
+            (match) => match.replace(/ /g, "")
+          );
+        };
+
         const hybridSpans = [];
         const pageLines = lines.map((lineSpans) => {
           lineSpans.sort((a, b) => a.x - b.x);
-          const fullLineText = lineSpans.map((s) => s.str).join("");
+          const fullLineText = collapseSpacedAscii(lineSpans.map((s) => s.str).join(""));
           return lineSpans
             .map((span) => {
               // Preserve Wingdings symbols (e.g. 'X' = Maltese Cross ✠ in Wingdings-Regular)
@@ -2190,7 +2199,8 @@
               }
               if (shouldConvertSpan(span.fontFamily, span.str, forceAll)) {
                 const profile = detectProfileFromFontAndText(span.fontFamily, fullLineText);
-                const mal = convertLegacyAsciiToUnicode(span.str, stripHyphens, profile, span.fontFamily);
+                const cleanAscii = collapseSpacedAscii(span.str);
+                const mal = convertLegacyAsciiToUnicode(cleanAscii, stripHyphens, profile, span.fontFamily);
                 const man = transliterateMalayalamToManglish(mal);
                 const lowerFont = (span.fontFamily || "").toLowerCase();
                 hybridSpans.push({
