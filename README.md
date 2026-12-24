@@ -7,7 +7,7 @@
 
 > 🌐 **Live Web App (No Setup Required):** [https://jj99991.github.io/Syro-Malabar-Liturgy-Manglish-Converter/](https://jj99991.github.io/Syro-Malabar-Liturgy-Manglish-Converter/)
 
-A 100% client-side static web application designed to convert official Malayalam liturgical PDFs published by the **Syro-Malabar Major Archiepiscopal Commission for Liturgy** ([syromalabarliturgy.org](https://syromalabarliturgy.org)) from legacy ASCII font encodings (such as `ML-TTKarthika` and `ML-TTRevathi`) into clean **Malayalam Unicode** (`U+0D00–U+0D7F`) and phonetic **Manglish** (Malayalam written in the English alphabet).
+A 100% client-side static web application designed to convert official Malayalam liturgical PDFs published by the **Syro-Malabar Major Archiepiscopal Commission for Liturgy** ([syromalabarliturgy.org](https://syromalabarliturgy.org)) from legacy ANSI font encodings (such as `ML-TTKarthika` and `ML-TTRevathi`) into clean **Malayalam Unicode** (`U+0D00–U+0D7F`) and phonetic **Manglish** (Malayalam written in the English alphabet).
 
 ---
 
@@ -43,13 +43,13 @@ A 100% client-side static web application designed to convert official Malayalam
 
 Too many times, I have wanted to pray and respond alongside the congregation during Malayalam liturgical services, only to be held back because I cannot read the Malayalam script. While I am actively learning to read Malayalam, becoming fluent takes time—and I needed a practical way to participate fully in the liturgy right now.
 
-Normally, if you want to read Malayalam text phonetically, you can copy it from a document and paste it into a tool like Google Translate to view the transliteration. However, that workflow breaks down with official liturgical booklets released on the Syro-Malabar Commission for Liturgy website, which are typeset using legacy 8-bit ASCII Malayalam fonts (`ML-TT` series fonts originally formatted for desktop publishing software like PageMaker and InDesign):
+Normally, if you want to read Malayalam text phonetically, you can copy it from a document and paste it into a tool like Google Translate to view the transliteration. However, that workflow breaks down with official liturgical booklets released on the Syro-Malabar Commission for Liturgy website, which are typeset using legacy 8-bit ANSI Malayalam fonts (`ML-TT` series fonts originally formatted for desktop publishing software like PageMaker and InDesign):
 
 1. **Standard Copy-Paste Fails:** Copying text directly from these PDFs produces scrambled Latin characters and symbols (e.g., `` ]nd-hn-¯n-cp-\mÄ `` instead of `പിറവിത്തിരുനാൾ`, or `Zn-hkw` instead of `ദിവസം`), making standard transliteration tools unusable.
 2. **Typesetting Hyphens Break Words:** Narrow-column print layouts embed soft line-wrap hyphens inside words (e.g., `പിറ-വി-ത്തി-രു-നാൾ`), which break standard transliteration engines.
 3. **Recurring Watermarks & Front Matter:** Pages contain diagonal watermark text (`Syro Malabar Commission for Liturgy`), rotated margin tabs, and English decrees.
 
-This project bridges that gap. It automates cleanup, legacy ASCII decoding, and phonetic transliteration in a single browser window without requiring Python, command-line tools, or manual formatting.
+This project bridges that gap. It automates cleanup, legacy ANSI decoding, and phonetic transliteration in a single browser window without requiring Python, command-line tools, or manual formatting.
 
 ---
 
@@ -59,7 +59,7 @@ This project bridges that gap. It automates cleanup, legacy ASCII decoding, and 
 
 1. Open the hosted web app: **[Syro-Malabar Liturgy Manglish Converter](https://jj99991.github.io/Syro-Malabar-Liturgy-Manglish-Converter/)**.
 2. Visit the official Syro-Malabar Commission for Liturgy portal at [syromalabarliturgy.org](https://syromalabarliturgy.org) and download an official Malayalam liturgical PDF (such as *Piravithirunal - Christmas*, *Malayalam Holy Week Text 2025 Edition*, *Raza Qurbana Taksa*, *Rite of Betrothal*, or the *Liturgical Panchangam*).
-3. Drag and drop your downloaded PDF into **Option A** (or click to browse), or paste copied ASCII text directly into **Option B**.
+3. Drag and drop your downloaded PDF into **Option A** (or click to browse), or paste copied ANSI text directly into **Option B**.
 
 ### Option 2: Run Locally on Your Computer
 
@@ -107,14 +107,14 @@ Rather than relying on a backend server or heavy WebAssembly runtimes, the appli
 
 ### Why a Two-Stage Conversion Pipeline?
 
-Legacy `ML-TT` fonts store pre-base vowel signs (`െ`, `േ`, `ൈ`) *before* the consonant they modify in raw character order, whereas Unicode stores them *after* the consonant cluster. Converting **Legacy ASCII → Malayalam Unicode → Manglish** ensures proper vowel reordering and conjunct resolution before phonetic transliteration occurs.
+Legacy `ML-TT` fonts store pre-base vowel signs (`െ`, `േ`, `ൈ`) *before* the consonant they modify in raw character order, whereas Unicode stores them *after* the consonant cluster. Converting **Legacy ANSI → Malayalam Unicode → Manglish** ensures proper vowel reordering and conjunct resolution before phonetic transliteration occurs.
 
 ### Step-by-Step Internal Process
 
 ```text
 +------------------------------------------------------------------------+
 |                         USER INPUT (Browser)                           |
-|   [Option A] Drop Official PDF     OR     [Option B] Paste ASCII Text  |
+|   [Option A] Drop Official PDF     OR     [Option B] Paste ANSI Text  |
 +-------------------+-----------------------------------+----------------+
                     |                                   |
                     v                                   |
@@ -148,7 +148,7 @@ Legacy `ML-TT` fonts store pre-base vowel signs (`െ`, `േ`, `ൈ`) *before* t
                                       |
                                       v
 +------------------------------------------------------------------------+
-|            STAGE 1: LEGACY ASCII -> MALAYALAM UNICODE                  |
+|            STAGE 1: LEGACY ANSI -> MALAYALAM UNICODE                  |
 |  - Apply selected Payyans/libindic character mapping table             |
 |  - Reorder pre-base vowel signs (െ, േ, ൈ) into Unicode order           |
 |  - Resolve conjuncts and chillu forms (U+0D00 - U+0D7F)                |
@@ -183,7 +183,7 @@ These key architectural choices shaped the current iteration of the tool:
 - **Dynamic External `.map` Loading:** Rather than maintaining a single monolithic hand-typed table (which led to subtle bugs like swapped `d`/`e` = `റ`/`ല` and duplicate keys silently overwriting each other), the app fetches and parses official `libindic/unicode-conversion-maps` `.map` files from `./maps/` at runtime. Each loaded map is layered over the built-in fallback table so official rules always take precedence while retaining rare MacRoman symbol fallbacks.
 - **Hybrid PDF Overlay Over Raw Stream Rewriting:** Directly rewriting legacy Malayalam strings inside a PDF's raw content stream is fragile because legacy fonts are subsetted without Latin glyphs, PDFs have no automatic reflow, and Manglish text is usually wider than the equivalent Malayalam glyphs. Using `pdf-lib` to mask each legacy Malayalam span's bounding box and draw WinAnsi-safe, auto-scaled Manglish text (matching bold/italic style and stripping invisible control characters like ZWJ `U+200D` before measuring/drawing) preserves original borders, colors, page numbers, and English text reliably in the browser.
 - **Handling InDesign/PageMaker vs. Microsoft Print to PDF:** Analysis of official PDFs (using SumatraPDF) showed that Adobe InDesign and PageMaker preserve real font names (`FML-Revathi`, `ML-Revathi`, `TimesNewRomanPSMT`), whereas **Microsoft: Print To PDF** flattens and anonymizes all fonts into `CIDFont+F1..F11`. Content-based heuristics and the manual Font Layout selector remain in place as fallbacks for anonymized PDFs.
-- **Two-Stage Conversion with Editable Verification:** Keeping **Legacy ASCII → Malayalam Unicode → Manglish** as two visible stages lets users visually compare against the original PDF page, fix occasional encoding mismatches directly in Malayalam Unicode, and re-transliterate cleanly.
+- **Two-Stage Conversion with Editable Verification:** Keeping **Legacy ANSI → Malayalam Unicode → Manglish** as two visible stages lets users visually compare against the original PDF page, fix occasional encoding mismatches directly in Malayalam Unicode, and re-transliterate cleanly.
 
 ---
 
@@ -195,7 +195,7 @@ Syro-Malabar-Liturgy-Manglish-Converter/
 ├── pdf.mjs             # Mozilla PDF.js ES module (client-side PDF parsing & rendering)
 ├── pdf.worker.mjs      # Mozilla PDF.js background worker script
 ├── pdf-lib.esm.min.js  # Vendored pdf-lib ES module build (client-side Hybrid PDF generation)
-├── maps/               # libindic / Payyans ASCII-to-Unicode conversion maps (.map files)
+├── maps/               # libindic / Payyans ANSI-to-Unicode conversion maps (.map files)
 ├── LICENSE             # GNU Affero General Public License v3.0 (AGPL-3.0)
 └── README.md           # Project documentation and user guide
 ```
@@ -213,10 +213,10 @@ Verification of outputs is strictly limited to official PDFs published by the **
 
 ### Why Encoding Errors Still Happen
 
-Because different Commission publications were typeset across different years, computers, and DTP software versions, the underlying ASCII encoding varies between—and sometimes within—PDFs:
+Because different Commission publications were typeset across different years, computers, and DTP software versions, the underlying ANSI encoding varies between—and sometimes within—PDFs:
 
 - **Swapped Character Layouts:** Different books swap core consonants and chillus (for instance, `h` = `വ` and `e` = `റ` in *Panchangam / Holy Week* (`ML-TTRevathi`), versus `e` = `വ` and `h` = `റ` in *Taksa / Sacraments* (`ML-TTKarthika`)).
-- **Cross-Platform Byte Shifts:** Windows vs. Mac exports shift high-ASCII symbols (`À` vs. `Á` for `ർ`, `ð` vs. `Â` for `ൽ`, `∂` vs. `¶` for `ന്ന`).
+- **Cross-Platform Byte Shifts:** Windows vs. Mac exports shift high-ANSI symbols (`À` vs. `Á` for `ർ`, `ð` vs. `Â` for `ൽ`, `∂` vs. `¶` for `ന്ന`).
 - **Anonymized Font Metadata:** PDF exporters frequently strip readable font names like `ML-TTKarthika` into generic subset IDs (such as `g_d0_f2`), requiring character-pattern fallbacks.
 
 I am actively learning to read Malayalam so I can audit and refine the character map myself, but in the meantime, please expect occasional character errors and proofread against the original PDF page.
@@ -243,7 +243,7 @@ If you encounter a word or character that converts improperly from an official C
 * **PDF Title & Page Number:** (e.g., *2027 Malayalam Panchangam, Page 14*)
 
 ### Character / Word Mismatch
-* **Raw ASCII Text (copied from PDF):** `Paste garbled ASCII word here`
+* **Raw ANSI Text (copied from PDF):** `Paste garbled ANSI word here`
 * **Malayalam Unicode Output (from app):** `Paste incorrect Malayalam output here`
 * **Manglish Output (from app):** `Paste incorrect Manglish output here`
 * **Expected Correct Word (if known):** `Optional: What the PDF image actually says`
@@ -257,7 +257,7 @@ If you encounter a word or character that converts improperly from an official C
 ## Big Shoutout to Swathanthra Malayalam Computing (SMC)
 
 > [!TIP]
-> A huge, heartfelt thank you to **[Swathanthra Malayalam Computing (SMC)](https://smc.org.in/)** — the incredible open-source collective behind **`payyans-go`**, the Payyans legacy ASCII-to-Unicode conversion maps, and so much of the modern Malayalam computing ecosystem!
+> A huge, heartfelt thank you to **[Swathanthra Malayalam Computing (SMC)](https://smc.org.in/)** — the incredible open-source collective behind **`payyans-go`**, the Payyans legacy ANSI-to-Unicode conversion maps, and so much of the modern Malayalam computing ecosystem!
 
 Without SMC's years of community-driven engineering, fonts, and carefully curated conversion maps, tools like this converter simply wouldn't exist.
 
@@ -273,7 +273,7 @@ Without SMC's years of community-driven engineering, fonts, and carefully curate
 - **Liturgical Source Texts:** Syro-Malabar Major Archiepiscopal Commission for Liturgy — Source of the official Malayalam liturgical texts and Taksa publications.
 - **PDF Parsing Engine:** Mozilla PDF.js (Apache License 2.0) — Used for client-side PDF text extraction, page canvas rendering, bounding-box line reconstruction, and font-family metadata inspection.
 - **Unicode Conversion Maps:** [libindic/unicode-conversion-maps at `2d4882ee79eee7b7ccd53a839a0deb3fdf39ed60`](https://github.com/libindic/unicode-conversion-maps/tree/2d4882ee79eee7b7ccd53a839a0deb3fdf39ed60) — Contains all the maps that are present in the `maps` folder.
-- **Legacy Font Mapping Reference:** Swathanthra Malayalam Computing (SMC) — Payyans (GNU GPL / LGPL) — Reference character mapping tables for converting `ML-TTKarthika` and `ML-TTRevathi` legacy ASCII encodings into standard Malayalam Unicode.
+- **Legacy Font Mapping Reference:** Swathanthra Malayalam Computing (SMC) — Payyans (GNU GPL / LGPL) — Reference character mapping tables for converting `ML-TTKarthika` and `ML-TTRevathi` legacy ANSI encodings into standard Malayalam Unicode.
 - **Unicode Standard:** The Unicode Consortium — Malayalam Block (`U+0D00–U+0D7F`) — Standard encoding specification for Malayalam characters, chillu forms, and vowel signs.
 
 ---
