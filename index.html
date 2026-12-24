@@ -482,6 +482,34 @@
       display: none !important;
     }
 
+    .disclaimer-banner {
+      background: var(--accent-bg);
+      border: 1px solid #fed7aa;
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 0.84rem;
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .disclaimer-banner strong {
+      color: var(--primary);
+    }
+
+    .disclaimer-banner details summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--primary);
+      list-style: none;
+    }
+
+    .disclaimer-banner ul {
+      margin: 6px 0 2px 18px;
+      color: var(--muted);
+    }
+
     .hl-wrap {
       position: relative;
       display: flex;
@@ -548,6 +576,17 @@
       </div>
     </header>
 
+    <div class="disclaimer-banner" role="note">
+      <details>
+        <summary>⚠️ Unofficial Personal Study &amp; Pronunciation Aid — Read Disclaimer</summary>
+        <ul>
+          <li><strong>Not an official liturgical edition:</strong> This is an independent, 100% client-side transliteration utility—not endorsed by or affiliated with the Syro-Malabar Bishops' Synod or Commission for Liturgy.</li>
+          <li><strong>Approximate output:</strong> Manglish transliteration is approximate (vowels, aspiration, stress, and dialectal spelling vary). Do not substitute generated outputs for approved books in public parish worship without checking with your pastor, eparchy, or liturgy commission.</li>
+          <li><strong>Bring your own files:</strong> No liturgical PDFs are hosted or stored. All processing happens locally in your browser; you are responsible for having lawful access to any PDF you load.</li>
+          <li><strong>Copyright:</strong> Original liturgical texts belong exclusively to their respective copyright holders.</li>
+        </ul>
+      </details>
+    </div>
 
     <div class="input-grid">
       <div class="dropzone" id="dropzone">
