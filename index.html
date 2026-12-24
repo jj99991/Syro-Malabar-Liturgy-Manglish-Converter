@@ -1674,7 +1674,6 @@
               .map((span) => {
                 if (shouldConvertSpan(span.fontFamily, span.str, forceAll)) {
                   const profile = detectProfileFromFontAndText(span.fontFamily, fullLineText);
-                  const mal = convertLegacyAsciiToUnicode(span.str, stripHyphens, profile);
                   const mal = convertLegacyAsciiToUnicode(span.str, stripHyphens, profile, span.fontFamily);
                   const man = transliterateMalayalamToManglish(mal);
                   const lowerFont = (span.fontFamily || "").toLowerCase();
