@@ -1340,8 +1340,20 @@
       for (let pageNum = startPage; pageNum <= endPage; pageNum++) {
         statusText.textContent = `Processing page ${pageNum} of ${endPage}...`;
         const page = await pdf.getPage(pageNum);
+        // Ensure PDF.js loads embedded font objects into page.commonObjs
+        await page.getOperatorList();
         const textContent = await page.getTextContent();
         const styles = textContent.styles || {};
+
+        const resolveRealFontName = (internalName, fallbackFamily) => {
+          if (internalName && page.commonObjs && page.commonObjs.has(internalName)) {
+            const obj = page.commonObjs.get(internalName);
+            if (obj && obj.name) {
+              return obj.name.replace(/^[A-Z]{6}\+/, "");
+            }
+          }
+          return fallbackFamily || internalName || "";
+        };
 
         const lines = [];
         let currentLine = [];
@@ -1361,7 +1373,8 @@
           }
 
           const fontObj = styles[item.fontName] || {};
-          const fontFamily = fontObj.fontFamily || item.fontName || "";
+          const fallbackFamily = fontObj.fontFamily || item.fontName || "";
+          const fontFamily = resolveRealFontName(item.fontName, fallbackFamily);
           detectedFonts.add(fontFamily);
 
           const x = Array.isArray(item.transform) ? item.transform[4] : 0;
