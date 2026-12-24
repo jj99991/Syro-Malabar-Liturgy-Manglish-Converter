@@ -101,8 +101,9 @@
 
 # Common conjuncts & geminates (match before single consonants)
 റ്റ=tt
-ന്റ=nd
-ൻ്റ=ntr
+ന്റ=nt
+ൻ്റ=nt
+ന\u0D4D\u200Dറ=nt
 ഞ്ച=nch
 ങ്ക=nk
 ങ്ങ=ng

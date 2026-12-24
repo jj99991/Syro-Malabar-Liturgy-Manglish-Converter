@@ -756,7 +756,7 @@
       await Promise.all(
         entries.map(async ([mapKey, url]) => {
           try {
-            const res = await fetch(url);
+            const res = await fetch(url, { cache: "no-cache" });
             if (!res.ok) return;
             const text = await res.text();
             externalMaps[mapKey] = parsePayyansMap(text);
@@ -1006,7 +1006,10 @@
     const COMPLETE_SYLLABLE_CONJUNCTS = new Set(["ശ്രീ", "അം", "അഃ", "ത്രൃ"]);
 
     function transliterateMalayalamToManglish(malText) {
-      let processed = malText;
+      let processed = malText
+        // Normalize ZWJ and atomic-chillu 'nta' conjuncts so they don't split into n + r
+        .replace(/ന\u0D4D\u200Dറ/g, "ന്റ")
+        .replace(/ൻ്റ/g, "ന്റ");
       for (const [mal, eng] of Object.entries(LITURGICAL_OVERRIDES)) {
         processed = processed.split(mal).join(eng);
       }
