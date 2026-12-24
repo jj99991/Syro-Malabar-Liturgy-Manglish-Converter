@@ -723,9 +723,16 @@
       karthika: "./maps/ML-TTKarthika.map",
       ambili: "./maps/ML-TTAmbili.map",
       nandini: "./maps/ML-TTNandini.map",
-      indulekha: "./maps/MLB-TTIndulekha.map"
+      indulekha: "./maps/MLB-TTIndulekha.map",
+      manglish: "./maps/malayalam-manglish.map"
     };
     const externalMaps = {};
+
+    function unescapeUnicode(str) {
+      return str.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) =>
+        String.fromCharCode(parseInt(hex, 16))
+      );
+    }
 
     function parsePayyansMap(text) {
       const cleaned = text.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -735,9 +742,9 @@
         if (!line || line.startsWith("#")) continue;
         const eqIdx = line.indexOf("=");
         if (eqIdx === -1) continue;
-        const key = line.slice(0, eqIdx).trim();
-        const val = line.slice(eqIdx + 1).trim();
-        if (key && val) {
+        const key = unescapeUnicode(line.slice(0, eqIdx).trim());
+        const val = unescapeUnicode(line.slice(eqIdx + 1).trim());
+        if (key && val !== undefined) {
           map[key] = val;
         }
       }
@@ -955,55 +962,143 @@
       "മദ്ബഹ": "Madbaha"
     };
 
+    function getHybridManglishTables() {
+      const ext = externalMaps.manglish;
+      if (!ext) {
+        return {
+          vowels: VOWELS,
+          vowelSigns: VOWEL_SIGNS,
+          consonants: CONSONANTS,
+          chillu: CHILLU,
+          conjunctKeys: []
+        };
+      }
+      const vowels = { ...VOWELS };
+      const vowelSigns = { ...VOWEL_SIGNS };
+      const consonants = { ...CONSONANTS };
+      const chillu = { ...CHILLU };
+      const conjuncts = {};
+
+      for (const [k, v] of Object.entries(ext)) {
+        if (k === "്") continue;
+        const chars = Array.from(k);
+        if (chars.length === 1) {
+          const ch = chars[0];
+          const code = ch.charCodeAt(0);
+          if (code >= 0x0d05 && code <= 0x0d14 || code === 0x0d60 || code === 0x0d61) {
+            vowels[ch] = v;
+          } else if ((code >= 0x0d3e && code <= 0x0d4c) || code === 0x0d57 || code === 0x0d62 || code === 0x0d63) {
+            vowelSigns[ch] = v;
+          } else if (code >= 0x0d15 && code <= 0x0d3a) {
+            consonants[ch] = v;
+          } else if (code >= 0x0d7a && code <= 0x0d7f) {
+            chillu[ch] = v;
+          }
+        } else {
+          conjuncts[k] = v;
+        }
+      }
+
+      const conjunctKeys = Object.keys(conjuncts).sort((a, b) => b.length - a.length);
+      return { vowels, vowelSigns, consonants, chillu, conjuncts, conjunctKeys };
+    }
+
+    const COMPLETE_SYLLABLE_CONJUNCTS = new Set(["ശ്രീ", "അം", "അഃ", "ത്രൃ"]);
+
     function transliterateMalayalamToManglish(malText) {
       let processed = malText;
       for (const [mal, eng] of Object.entries(LITURGICAL_OVERRIDES)) {
         processed = processed.split(mal).join(eng);
       }
 
-      return processed.replace(/[\u0D00-\u0D7F]+/g, (word) => {
+      const tables = getHybridManglishTables();
+
+      return processed.replace(/[\u0D00-\u0D7F\u200D]+/g, (word) => {
         let res = "";
-        const chars = Array.from(word);
+        let i = 0;
 
-        for (let i = 0; i < chars.length; i++) {
-          const ch = chars[i];
-          const next = chars[i + 1];
+        while (i < word.length) {
+          // 1. Longest-match multi-character conjuncts & ZWJ chillus from malayalam-manglish.map
+          let matchedConjunct = false;
+          for (const key of tables.conjunctKeys) {
+            if (word.startsWith(key, i)) {
+              const val = tables.conjuncts[key];
+              const isZwjChillu = key.endsWith("\u200D");
+              const isComplete = COMPLETE_SYLLABLE_CONJUNCTS.has(key);
+              const nextChar = word[i + key.length];
 
-          if (VOWELS[ch]) {
-            res += VOWELS[ch];
-          } else if (CHILLU[ch]) {
-            res += CHILLU[ch];
+              if (isZwjChillu || isComplete) {
+                res += val;
+                i += key.length;
+              } else if (nextChar === "്") {
+                const stem = key === "ൾക്ക" ? "lkk" : val;
+                const isWordEnd = i + key.length + 1 >= word.length;
+                res += isWordEnd ? stem + "u" : stem;
+                i += key.length + 1;
+              } else if (tables.vowelSigns[nextChar]) {
+                const stem = key === "ൾക്ക" ? "lkk" : val;
+                res += stem + tables.vowelSigns[nextChar];
+                i += key.length + 1;
+              } else {
+                res += val.endsWith("a") ? val : val + "a";
+                i += key.length;
+              }
+              matchedConjunct = true;
+              break;
+            }
+          }
+          if (matchedConjunct) continue;
+
+          const ch = word[i];
+          const next = word[i + 1];
+
+          if (tables.vowels[ch]) {
+            res += tables.vowels[ch];
+            i += 1;
+          } else if (tables.chillu[ch]) {
+            res += tables.chillu[ch];
+            i += 1;
           } else if (ch === "ം") {
             res += "m";
+            i += 1;
           } else if (ch === "ഃ") {
             res += "h";
-          } else if (CONSONANTS[ch]) {
-            let base = CONSONANTS[ch];
+            i += 1;
+          } else if (ch === "ഁ") {
+            res += "n";
+            i += 1;
+          } else if (tables.consonants[ch]) {
+            let base = tables.consonants[ch];
 
-            if (ch === "ന" && next === "്" && chars[i + 2] === "റ") {
+            if (ch === "ന" && next === "്" && word[i + 2] === "റ") {
               base = "nt";
               i += 2;
-            } else if (ch === "റ" && next === "്" && chars[i + 2] === "റ") {
+            } else if (ch === "റ" && next === "്" && word[i + 2] === "റ") {
               base = "tt";
               i += 2;
             }
 
-            const afterBase = chars[i + 1];
+            const afterBase = word[i + 1];
 
             if (afterBase === "്") {
-              const isWordEnd = i + 2 >= chars.length;
+              const isWordEnd = i + 2 >= word.length;
               res += isWordEnd ? base + "u" : base;
-              i += 1;
-            } else if (VOWEL_SIGNS[afterBase]) {
-              res += base + VOWEL_SIGNS[afterBase];
-              i += 1;
+              i += 2;
+            } else if (tables.vowelSigns[afterBase]) {
+              res += base + tables.vowelSigns[afterBase];
+              i += 2;
             } else {
               res += base + "a";
+              i += 1;
             }
-          } else if (VOWEL_SIGNS[ch]) {
-            res += VOWEL_SIGNS[ch];
+          } else if (tables.vowelSigns[ch]) {
+            res += tables.vowelSigns[ch];
+            i += 1;
           } else if (ch !== "്" && ch !== "\u200C" && ch !== "\u200D") {
             res += ch;
+            i += 1;
+          } else {
+            i += 1;
           }
         }
 
