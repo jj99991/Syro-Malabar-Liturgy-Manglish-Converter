@@ -481,6 +481,46 @@
     .hidden {
       display: none !important;
     }
+
+    .hl-wrap {
+      position: relative;
+      display: flex;
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .hl-backdrop {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      color: transparent;
+      background: #ffffff;
+      padding: 14px;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      font-family: inherit;
+      z-index: 0;
+    }
+
+    .hl-backdrop mark.hl-mark {
+      background: #fde68a;
+      color: transparent;
+      border-radius: 3px;
+      padding: 0;
+    }
+
+    .hl-wrap > textarea {
+      position: relative;
+      z-index: 1;
+      background: transparent !important;
+      width: 100%;
+    }
   </style>
 </head>
 
@@ -1223,6 +1263,54 @@
       return null;
     }
 
+    function setupHighlightBackdrop(textarea) {
+      if (textarea._hlBackdrop) return textarea._hlBackdrop;
+      const wrap = document.createElement("div");
+      wrap.className = "hl-wrap";
+      const backdrop = document.createElement("div");
+      backdrop.className = "hl-backdrop";
+
+      const cs = window.getComputedStyle(textarea);
+      backdrop.style.fontFamily = cs.fontFamily;
+      backdrop.style.fontSize = cs.fontSize;
+      backdrop.style.lineHeight = cs.lineHeight;
+      backdrop.style.padding = cs.padding;
+
+      textarea.parentNode.insertBefore(wrap, textarea);
+      wrap.appendChild(backdrop);
+      wrap.appendChild(textarea);
+
+      textarea.addEventListener("scroll", () => {
+        backdrop.scrollTop = textarea.scrollTop;
+        backdrop.scrollLeft = textarea.scrollLeft;
+      });
+
+      textarea._hlBackdrop = backdrop;
+      return backdrop;
+    }
+
+    function escapeHtmlText(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function renderBackdropHighlight(textarea, start, end) {
+      const backdrop = setupHighlightBackdrop(textarea);
+      if (start == null || end == null || start >= end) {
+        backdrop.innerHTML = "";
+        return;
+      }
+      const val = textarea.value;
+      const before = escapeHtmlText(val.slice(0, start));
+      const hit = escapeHtmlText(val.slice(start, end));
+      const after = escapeHtmlText(val.slice(end));
+      backdrop.innerHTML = `${before}<mark class="hl-mark">${hit}</mark>${after}\n`;
+      backdrop.scrollTop = textarea.scrollTop;
+      backdrop.scrollLeft = textarea.scrollLeft;
+    }
+
     function attachCrossColumnHighlight(malBox, manBox) {
       if (!malBox || !manBox) return;
 
@@ -1238,11 +1326,19 @@
         if (isSyncingSelection) return;
         const start = malBox.selectionStart;
         const end = malBox.selectionEnd;
-        if (start === end) return;
+        if (start === end) {
+          renderBackdropHighlight(manBox, null, null);
+          return;
+        }
         const range = findMatchingManglishRange(malBox.value, manBox.value, start, end);
-        if (!range) return;
+        if (!range) {
+          renderBackdropHighlight(manBox, null, null);
+          return;
+        }
         isSyncingSelection = true;
         try {
+          renderBackdropHighlight(malBox, null, null);
+          renderBackdropHighlight(manBox, range[0], range[1]);
           manBox.setSelectionRange(range[0], range[1]);
           showSyncStatus(malBox.value.slice(start, end), manBox.value.slice(range[0], range[1]));
         } finally {
@@ -1254,11 +1350,19 @@
         if (isSyncingSelection) return;
         const start = manBox.selectionStart;
         const end = manBox.selectionEnd;
-        if (start === end) return;
+        if (start === end) {
+          renderBackdropHighlight(malBox, null, null);
+          return;
+        }
         const range = findMatchingMalayalamRange(malBox.value, manBox.value, start, end);
-        if (!range) return;
+        if (!range) {
+          renderBackdropHighlight(malBox, null, null);
+          return;
+        }
         isSyncingSelection = true;
         try {
+          renderBackdropHighlight(manBox, null, null);
+          renderBackdropHighlight(malBox, range[0], range[1]);
           malBox.setSelectionRange(range[0], range[1]);
           showSyncStatus(malBox.value.slice(range[0], range[1]), manBox.value.slice(start, end));
         } finally {
