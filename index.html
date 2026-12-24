@@ -126,6 +126,53 @@
       font-family: monospace;
     }
 
+    .fonts-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      margin-bottom: 16px;
+    }
+
+    .fonts-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .fonts-count {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .fonts-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .font-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text);
+    }
+
+    .fonts-empty {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
     .controls {
       display: flex;
       flex-wrap: wrap;
@@ -400,6 +447,16 @@
       </div>
     </div>
 
+    <div class="fonts-section" id="fontsSection">
+      <div class="fonts-header">
+        <span>PDF Fonts Captured by PDF.js</span>
+        <span class="fonts-count" id="fontsCount">0 fonts</span>
+      </div>
+      <div class="fonts-list" id="fontsList">
+        <span class="fonts-empty">Upload a PDF to inspect all fonts captured by PDF.js.</span>
+      </div>
+    </div>
+
     <div class="controls">
       <div class="options">
         <label>
@@ -484,6 +541,8 @@
     const dropTitle = document.getElementById("dropTitle");
     const dropSubtitle = document.getElementById("dropSubtitle");
     const fontBadge = document.getElementById("fontBadge");
+    const fontsList = document.getElementById("fontsList");
+    const fontsCount = document.getElementById("fontsCount");
     const fontProfileSelect = document.getElementById("fontProfileSelect");
 
     const continuousWorkspace = document.getElementById("continuousWorkspace");
@@ -1110,6 +1169,25 @@
       }
     });
 
+    function renderDetectedFonts(fonts, emptyMessage = "No fonts detected in the processed PDF pages.") {
+      const list = Array.from(fonts).filter(Boolean).sort((a, b) => a.localeCompare(b));
+      fontsCount.textContent = `${list.length} ${list.length === 1 ? "font" : "fonts"}`;
+      fontsList.innerHTML = "";
+      if (list.length === 0) {
+        const empty = document.createElement("span");
+        empty.className = "fonts-empty";
+        empty.textContent = emptyMessage;
+        fontsList.appendChild(empty);
+        return;
+      }
+      list.forEach((fontName) => {
+        const chip = document.createElement("span");
+        chip.className = "font-chip";
+        chip.textContent = fontName;
+        fontsList.appendChild(chip);
+      });
+    }
+
     function runPasteConversion() {
       const raw = rawPasteInput.value;
       if (!raw.trim()) {
@@ -1120,6 +1198,8 @@
       const stripHyphens = document.getElementById("stripHyphens").checked;
 
       currentPdfDoc = null;
+      renderDetectedFonts([], "No PDF loaded — pasted text does not include font metadata.");
+      fontBadge.textContent = "";
       let cleaned = raw;
       if (stripWatermarks) {
         cleaned = cleaned.replace(/syro\s*malabar\s*commission\s*for\s*liturgy/gi, "");
@@ -1339,6 +1419,7 @@
       }
 
       applyActiveViewMode();
+      renderDetectedFonts(detectedFonts);
       fontBadge.textContent = `Fonts detected: ${Array.from(detectedFonts).slice(0, 3).join(", ")}`;
       enableActionButtons();
     }
