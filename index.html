@@ -572,6 +572,7 @@
         <button class="secondary" id="copyManglishBtn" disabled>Copy Manglish</button>
         <button id="downloadTxtBtn" disabled>Download .TXT</button>
         <button id="downloadDocBtn" disabled>Download .DOC</button>
+        <button id="downloadHybridPdfBtn" disabled>Download Hybrid PDF</button>
       </div>
     </div>
 
@@ -1321,6 +1322,100 @@
       downloadFile(htmlContent, `${currentFileName}_manglish.doc`, "application/msword");
     });
 
+    document.getElementById("downloadHybridPdfBtn").addEventListener("click", async () => {
+      if (!currentPdfBuffer || !currentPagesData.some((p) => p.pageNum && p.spans && p.spans.length)) {
+        statusText.innerHTML = '<span class="error">Upload and process a PDF first to generate a Hybrid PDF.</span>';
+        return;
+      }
+      const btn = document.getElementById("downloadHybridPdfBtn");
+      const originalLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Building PDF...";
+      statusText.textContent = "Generating Hybrid PDF (replacing Malayalam spans with Manglish)...";
+
+      try {
+        const { PDFDocument, StandardFonts, rgb } = await import("./pdf-lib.esm.min.js");
+        const pdfDoc = await PDFDocument.load(currentPdfBuffer.slice(0), { ignoreEncryption: true });
+        const fonts = {
+          regular: await pdfDoc.embedFont(StandardFonts.Helvetica),
+          bold: await pdfDoc.embedFont(StandardFonts.HelveticaBold),
+          italic: await pdfDoc.embedFont(StandardFonts.HelveticaOblique),
+          boldItalic: await pdfDoc.embedFont(StandardFonts.HelveticaBoldOblique)
+        };
+
+        const pages = pdfDoc.getPages();
+        let replacedCount = 0;
+
+        for (const pageObj of currentPagesData) {
+          if (!pageObj.pageNum || !pageObj.spans || pageObj.spans.length === 0) continue;
+          const pdfPage = pages[pageObj.pageNum - 1];
+          if (!pdfPage) continue;
+
+          for (const span of pageObj.spans) {
+            if (!span.manglish || !span.manglish.trim()) continue;
+            const font =
+              span.isBold && span.isItalic
+                ? fonts.boldItalic
+                : span.isBold
+                  ? fonts.bold
+                  : span.isItalic
+                    ? fonts.italic
+                    : fonts.regular;
+
+            const boxWidth = Math.max(span.width, span.fontSize * 0.5);
+            const maskHeight = Math.max(span.fontSize * 1.18, 6);
+            const maskY = span.y - span.fontSize * 0.25;
+
+            // Mask original legacy Malayalam glyph area
+            pdfPage.drawRectangle({
+              x: span.x - 1,
+              y: maskY,
+              width: boxWidth + 2,
+              height: maskHeight,
+              color: rgb(1, 1, 1)
+            });
+
+            // Scale font down slightly if Manglish text is wider than the original span
+            let drawSize = span.fontSize;
+            const measuredWidth = font.widthOfTextAtSize(span.manglish, drawSize);
+            if (measuredWidth > boxWidth && measuredWidth > 0) {
+              drawSize = Math.max(4, drawSize * (boxWidth / measuredWidth));
+            }
+
+            // Sanitize to WinAnsi-safe characters so StandardFonts.Helvetica never throws
+            const safeText = span.manglish.replace(/[^\x20-\x7E\xA0-\xFF]/g, "");
+            if (!safeText.trim()) continue;
+
+            pdfPage.drawText(safeText, {
+              x: span.x,
+              y: span.y,
+              size: drawSize,
+              font,
+              color: rgb(0.08, 0.08, 0.08)
+            });
+            replacedCount++;
+          }
+        }
+
+        const pdfBytes = await pdfDoc.save();
+        const blob = new Blob([pdfBytes], { type: "application/pdf" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${currentFileName}_hybrid_manglish.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+
+        statusText.textContent = `Hybrid PDF downloaded! Replaced ${replacedCount} Malayalam text span${replacedCount === 1 ? "" : "s"}.`;
+      } catch (err) {
+        console.error("Hybrid PDF generation failed:", err);
+        statusText.innerHTML = `<span class="error">Failed to generate Hybrid PDF: ${err.message}</span>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalLabel;
+      }
+    });
+
     function downloadFile(content, filename, mimeType) {
       const blob = new Blob([content], { type: mimeType });
       const url = URL.createObjectURL(blob);
@@ -1335,6 +1430,7 @@
       ["reprocessBtn", "retransliterateBtn", "copyManglishBtn", "downloadTxtBtn", "downloadDocBtn"].forEach(
         (id) => (document.getElementById(id).disabled = false)
       );
+      document.getElementById("downloadHybridPdfBtn").disabled = !currentPdfBuffer;
     }
 
     async function handleFile(file) {
@@ -1481,80 +1577,98 @@
           detectedFonts.add(fontFamily);
 
           const x = Array.isArray(item.transform) ? item.transform[4] : 0;
-          const y = Array.isArray(item.transform) ? Math.round(item.transform[5]) : 0;
+          const y = Array.isArray(item.transform) ? item.transform[5] : 0;
+          const fontSize = Array.isArray(item.transform)
+            ? Math.hypot(item.transform[0], item.transform[1]) || item.height || 10
+            : item.height || 10;
+          const width = item.width || fontSize * str.length * 0.5;
 
-          if (lastY !== null && Math.abs(y - lastY) > 4) {
-            lines.push(currentLine);
-            currentLine = [];
+            if (lastY !== null && Math.abs(Math.round(y) - lastY) > 4) {
+              lines.push(currentLine);
+              currentLine = [];
+            }
+            currentLine.push({ str, fontFamily, x, y, width, fontSize });
+            lastY = Math.round(y);
           }
-          currentLine.push({ str, fontFamily, x });
-          lastY = y;
-        }
-        if (currentLine.length) lines.push(currentLine);
+          if (currentLine.length) lines.push(currentLine);
 
-        const pageLines = lines.map((lineSpans) => {
-          lineSpans.sort((a, b) => a.x - b.x);
-          const fullLineText = lineSpans.map((s) => s.str).join("");
-          return lineSpans
-            .map((span) => {
-              if (shouldConvertSpan(span.fontFamily, span.str, forceAll)) {
-                const profile = detectProfileFromFontAndText(span.fontFamily, fullLineText);
-                return convertLegacyAsciiToUnicode(span.str, stripHyphens, profile);
-              }
-              return span.str;
-            })
-            .join("");
-        });
-
-        let pageText = pageLines.join("\n");
-
-        if (stripHyphens) {
-          pageText = pageText.replace(/([\u0D00-\u0D7F])-\s*\n\s*([\u0D00-\u0D7F])/g, "$1$2");
-          pageText = pageText.replace(/([\u0D00-\u0D7F])-([\u0D00-\u0D7F])/g, "$1$2");
-        }
-
-        if (pageText.trim()) {
-          const cleanMal = pageText.trim();
-          extractedPages.push({
-            pageNum,
-            malayalam: cleanMal,
-            manglish: transliterateMalayalamToManglish(cleanMal)
+          const hybridSpans = [];
+          const pageLines = lines.map((lineSpans) => {
+            lineSpans.sort((a, b) => a.x - b.x);
+            const fullLineText = lineSpans.map((s) => s.str).join("");
+            return lineSpans
+              .map((span) => {
+                if (shouldConvertSpan(span.fontFamily, span.str, forceAll)) {
+                  const profile = detectProfileFromFontAndText(span.fontFamily, fullLineText);
+                  const mal = convertLegacyAsciiToUnicode(span.str, stripHyphens, profile);
+                  const man = transliterateMalayalamToManglish(mal);
+                  const lowerFont = (span.fontFamily || "").toLowerCase();
+                  hybridSpans.push({
+                    x: span.x,
+                    y: span.y,
+                    width: span.width,
+                    fontSize: span.fontSize,
+                    isBold: lowerFont.includes("bold") || lowerFont.includes("heavy"),
+                    isItalic: lowerFont.includes("italic") || lowerFont.includes("it"),
+                    manglish: man
+                  });
+                  return mal;
+                }
+                return span.str;
+              })
+              .join("");
           });
+
+          let pageText = pageLines.join("\n");
+
+          if (stripHyphens) {
+            pageText = pageText.replace(/([\u0D00-\u0D7F])-\s*\n\s*([\u0D00-\u0D7F])/g, "$1$2");
+            pageText = pageText.replace(/([\u0D00-\u0D7F])-([\u0D00-\u0D7F])/g, "$1$2");
+          }
+
+          if (pageText.trim()) {
+            const cleanMal = pageText.trim();
+            extractedPages.push({
+              pageNum,
+              malayalam: cleanMal,
+            manglish: transliterateMalayalamToManglish(cleanMal),
+              spans: hybridSpans
+            });
+          }
+        }
+
+        currentPagesData = extractedPages;
+
+        if (extractedPages.length === 0) {
+          statusText.innerHTML = '<span class="error">No extractable text found.</span>';
+          malayalamOutput.value = "";
+          manglishOutput.value = "";
+        } else {
+          statusText.textContent = `Done! Processed pages ${startPage}–${endPage} of ${totalPages}.`;
+          syncCombinedFromPages();
+        }
+
+        applyActiveViewMode();
+        renderDetectedFonts(detectedFonts);
+        enableActionButtons();
+      }
+
+      // =========================================================================
+      // 7. LOAD PDF.JS MODULE LAST SO UI ALWAYS WORKS
+      // =========================================================================
+      if (window.location.protocol === "file:") {
+        statusText.innerHTML =
+          '<span class="error">Opened via file:// — browsers block local .mjs modules here. Run "python -m http.server 8000" or open on GitHub Pages (or use Option B Paste right now).</span>';
+      } else {
+        try {
+          pdfjsLib = await import("./pdf.mjs");
+          pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdf.worker.mjs";
+          statusText.textContent = "Ready. Drop a PDF or paste copied text to begin.";
+        } catch (err) {
+          console.error("Failed to load ./pdf.mjs:", err);
+          statusText.innerHTML = `<span class="error">Could not load ./pdf.mjs (${err.message}). Make sure pdf.mjs and pdf.worker.mjs are in the same folder.</span>`;
         }
       }
-
-      currentPagesData = extractedPages;
-
-      if (extractedPages.length === 0) {
-        statusText.innerHTML = '<span class="error">No extractable text found.</span>';
-        malayalamOutput.value = "";
-        manglishOutput.value = "";
-      } else {
-        statusText.textContent = `Done! Processed pages ${startPage}–${endPage} of ${totalPages}.`;
-        syncCombinedFromPages();
-      }
-
-      applyActiveViewMode();
-      renderDetectedFonts(detectedFonts);
-      enableActionButtons();
-    }
-
-    // =========================================================================
-    // 7. LOAD PDF.JS MODULE LAST SO UI ALWAYS WORKS
-    // =========================================================================
-    if (window.location.protocol === "file:") {
-      statusText.innerHTML =
-        '<span class="error">Opened via file:// — browsers block local .mjs modules here. Run "python -m http.server 8000" or open on GitHub Pages (or use Option B Paste right now).</span>';
-    } else {
-      try {
-        pdfjsLib = await import("./pdf.mjs");
-        pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdf.worker.mjs";
-        statusText.textContent = "Ready. Drop a PDF or paste copied text to begin.";
-      } catch (err) {
-        console.error("Failed to load ./pdf.mjs:", err);
-        statusText.innerHTML = `<span class="error">Could not load ./pdf.mjs (${err.message}). Make sure pdf.mjs and pdf.worker.mjs are in the same folder.</span>`;
-      }
-    }
   </script>
 </body>
 
