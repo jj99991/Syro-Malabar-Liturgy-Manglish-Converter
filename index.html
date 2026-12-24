@@ -1455,15 +1455,10 @@
 
             // Scale font down slightly if Manglish text is wider than the original span
             let drawSize = span.fontSize;
-            const measuredWidth = font.widthOfTextAtSize(span.manglish, drawSize);
             const measuredWidth = font.widthOfTextAtSize(safeText, drawSize);
             if (measuredWidth > boxWidth && measuredWidth > 0) {
               drawSize = Math.max(4, drawSize * (boxWidth / measuredWidth));
             }
-
-            // Sanitize to WinAnsi-safe characters so StandardFonts.Helvetica never throws
-            const safeText = span.manglish.replace(/[^\x20-\x7E\xA0-\xFF]/g, "");
-            if (!safeText.trim()) continue;
 
             pdfPage.drawText(safeText, {
               x: span.x,
