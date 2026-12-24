@@ -1226,6 +1226,14 @@
     function attachCrossColumnHighlight(malBox, manBox) {
       if (!malBox || !manBox) return;
 
+      const showSyncStatus = (malSnippet, manSnippet) => {
+        const cleanMal = malSnippet.trim().replace(/\s+/g, " ").slice(0, 60);
+        const cleanMan = manSnippet.trim().replace(/\s+/g, " ").slice(0, 60);
+        if (cleanMal || cleanMan) {
+          statusText.textContent = `Synced match: "${cleanMal}" ↔ "${cleanMan}"`;
+        }
+      };
+
       const syncFromMal = () => {
         if (isSyncingSelection) return;
         const start = malBox.selectionStart;
@@ -1236,6 +1244,7 @@
         isSyncingSelection = true;
         try {
           manBox.setSelectionRange(range[0], range[1]);
+          showSyncStatus(malBox.value.slice(start, end), manBox.value.slice(range[0], range[1]));
         } finally {
           isSyncingSelection = false;
         }
@@ -1251,6 +1260,7 @@
         isSyncingSelection = true;
         try {
           malBox.setSelectionRange(range[0], range[1]);
+          showSyncStatus(malBox.value.slice(range[0], range[1]), manBox.value.slice(start, end));
         } finally {
           isSyncingSelection = false;
         }
