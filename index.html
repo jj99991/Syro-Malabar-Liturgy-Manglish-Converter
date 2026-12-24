@@ -509,7 +509,6 @@
 
     <div class="status-bar">
       <span id="statusText">Loading PDF.js module...</span>
-      <span id="fontBadge"></span>
     </div>
 
     <!-- Continuous 2-Column View -->
@@ -540,7 +539,6 @@
     const fileInput = document.getElementById("fileInput");
     const dropTitle = document.getElementById("dropTitle");
     const dropSubtitle = document.getElementById("dropSubtitle");
-    const fontBadge = document.getElementById("fontBadge");
     const fontsList = document.getElementById("fontsList");
     const fontsCount = document.getElementById("fontsCount");
     const fontProfileSelect = document.getElementById("fontProfileSelect");
@@ -1199,7 +1197,6 @@
 
       currentPdfDoc = null;
       renderDetectedFonts([], "No PDF loaded — pasted text does not include font metadata.");
-      fontBadge.textContent = "";
       let cleaned = raw;
       if (stripWatermarks) {
         cleaned = cleaned.replace(/syro\s*malabar\s*commission\s*for\s*liturgy/gi, "");
@@ -1443,7 +1440,6 @@
 
       applyActiveViewMode();
       renderDetectedFonts(detectedFonts);
-      fontBadge.textContent = `Fonts detected: ${Array.from(detectedFonts).slice(0, 3).join(", ")}`;
       enableActionButtons();
     }
 
