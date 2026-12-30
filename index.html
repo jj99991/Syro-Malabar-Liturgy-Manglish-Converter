@@ -203,6 +203,22 @@
       color: var(--muted);
     }
 
+    .pdf-warning-banner {
+      margin-top: 10px;
+      padding: 9px 12px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-left: 4px solid #dc2626;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      color: #7f1d1d;
+      line-height: 1.45;
+    }
+
+    .pdf-warning-banner strong {
+      color: #991b1b;
+    }
+
     .controls {
       display: flex;
       flex-wrap: wrap;
@@ -623,6 +639,7 @@
       <div class="fonts-list" id="fontsList">
         <span class="fonts-empty">Upload a PDF to inspect all fonts captured by PDF.js.</span>
       </div>
+      <div class="pdf-warning-banner hidden" id="pdfWarningBanner" role="alert"></div>
     </div>
 
     <div class="controls">
@@ -669,6 +686,7 @@
       </div>
 
       <div class="actions">
+        <button class="secondary" id="runOcrBtn" disabled title="Run client-side Malayalam + English OCR (Tesseract.js) for anonymized CIDFont PDFs">Run OCR</button>
         <button class="secondary" id="copyManglishBtn" disabled>Copy Manglish</button>
         <button id="downloadTxtBtn" disabled>Download .TXT</button>
         <button id="downloadDocBtn" disabled>Download .DOC</button>
@@ -721,6 +739,7 @@
     const dropSubtitle = document.getElementById("dropSubtitle");
     const fontsList = document.getElementById("fontsList");
     const fontsCount = document.getElementById("fontsCount");
+    const pdfWarningBanner = document.getElementById("pdfWarningBanner");
     const fontProfileSelect = document.getElementById("fontProfileSelect");
 
     const continuousWorkspace = document.getElementById("continuousWorkspace");
@@ -1980,7 +1999,94 @@
         (id) => (document.getElementById(id).disabled = false)
       );
       document.getElementById("downloadHybridPdfBtn").disabled = !currentPdfBuffer;
+      document.getElementById("runOcrBtn").disabled = !currentPdfDoc;
     }
+
+    function loadTesseractScript() {
+      return new Promise((resolve, reject) => {
+        if (window.Tesseract) {
+          resolve(window.Tesseract);
+          return;
+        }
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+        script.onload = () => resolve(window.Tesseract);
+        script.onerror = () => reject(new Error("Could not load Tesseract.js from CDN."));
+        document.head.appendChild(script);
+      });
+    }
+
+    document.getElementById("runOcrBtn").addEventListener("click", async () => {
+      if (!currentPdfDoc) {
+        statusText.innerHTML = '<span class="error">Upload a PDF first to run OCR.</span>';
+        return;
+      }
+      const btn = document.getElementById("runOcrBtn");
+      const originalLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Loading OCR...";
+      statusText.textContent = "Loading Tesseract.js (mal+eng) for client-side OCR...";
+
+      let worker = null;
+      try {
+        const Tesseract = await loadTesseractScript();
+        const totalPages = currentPdfDoc.numPages;
+        const startInput = parseInt(document.getElementById("startPage").value, 10) || 1;
+        const endInput = parseInt(document.getElementById("endPage").value, 10) || totalPages;
+        const startPage = Math.max(1, Math.min(startInput, totalPages));
+        const endPage = Math.max(startPage, Math.min(endInput, totalPages));
+
+        worker = await Tesseract.createWorker("mal+eng", 1, {
+          logger: (m) => {
+            if (m.status === "recognizing text" && typeof m.progress === "number") {
+              btn.textContent = `OCR ${Math.round(m.progress * 100)}%`;
+            }
+          }
+        });
+
+        const ocrPages = [];
+        const offscreen = document.createElement("canvas");
+        const ctx = offscreen.getContext("2d");
+
+        for (let pageNum = startPage; pageNum <= endPage; pageNum++) {
+          statusText.textContent = `Running Malayalam OCR on page ${pageNum} of ${endPage}...`;
+          const page = await currentPdfDoc.getPage(pageNum);
+          const viewport = page.getViewport({ scale: 2.0 });
+          offscreen.width = Math.floor(viewport.width);
+          offscreen.height = Math.floor(viewport.height);
+          await page.render({ canvasContext: ctx, viewport }).promise;
+
+          const { data } = await worker.recognize(offscreen);
+          const cleanMal = (data.text || "").trim();
+          if (cleanMal) {
+            ocrPages.push({
+              pageNum,
+              malayalam: cleanMal,
+              manglish: transliterateMalayalamToManglish(cleanMal),
+              spans: []
+            });
+          }
+        }
+
+        currentPagesData = ocrPages;
+        if (ocrPages.length === 0) {
+          statusText.innerHTML = '<span class="error">OCR did not detect any text on the selected pages.</span>';
+        } else {
+          syncCombinedFromPages();
+          applyActiveViewMode();
+          statusText.textContent = `OCR complete! Processed pages ${startPage}–${endPage} of ${totalPages}.`;
+        }
+      } catch (err) {
+        console.error("OCR failed:", err);
+        statusText.innerHTML = `<span class="error">OCR failed: ${err.message}</span>`;
+      } finally {
+        if (worker) {
+          try { await worker.terminate(); } catch {}
+        }
+        btn.disabled = false;
+        btn.textContent = originalLabel;
+      }
+    });
 
     async function handleFile(file) {
       if (!file) return;
@@ -2306,10 +2412,30 @@
 
       currentPagesData = extractedPages;
 
+      const hasCidFont = Array.from(detectedFonts).some((f) => /^cidfont\+/i.test(f));
+      if (hasCidFont) {
+        pdfWarningBanner.innerHTML =
+          `<strong>⚠️ Anonymized CIDFont Detected (e.g., Microsoft Print to PDF):</strong> ` +
+          `Original font names were stripped and replaced with generic labels (like <code>CIDFont+F1</code>). ` +
+          `Because these files re-encode text as internal glyph IDs (<code>Identity-H</code>) instead of readable font names or standard Unicode, font-aware Manglish transliteration cannot reliably tell Malayalam from English or choose the right character map. ` +
+          `<strong>Recommended:</strong> Click <strong>Run OCR</strong> for best results (or try <em>Force convert unknown fonts</em> if copied text still looks like Payyans ASCII).`;
+        pdfWarningBanner.classList.remove("hidden");
+      } else if (extractedPages.length === 0) {
+        pdfWarningBanner.innerHTML =
+          `<strong>⚠️ No Extractable Text Detected:</strong> This PDF appears to be scanned or image-only. Click <strong>Run OCR</strong> to extract Malayalam text directly from the rendered pages.`;
+        pdfWarningBanner.classList.remove("hidden");
+      } else {
+        pdfWarningBanner.classList.add("hidden");
+        pdfWarningBanner.innerHTML = "";
+      }
+
       if (extractedPages.length === 0) {
-        statusText.innerHTML = '<span class="error">No extractable text found.</span>';
+        statusText.innerHTML = '<span class="error">No extractable text found. Try "Run OCR" for scanned or anonymized PDFs.</span>';
         malayalamOutput.value = "";
         manglishOutput.value = "";
+      } else if (hasCidFont) {
+        statusText.textContent = `Done! Processed pages ${startPage}–${endPage} of ${totalPages}. Anonymized CIDFont detected — if text looks wrong, click "Run OCR".`;
+        syncCombinedFromPages();
       } else {
         statusText.textContent = `Done! Processed pages ${startPage}–${endPage} of ${totalPages}.`;
         syncCombinedFromPages();
