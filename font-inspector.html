@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF Font Inspector — Syro-Malabar Liturgy Tools</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #7c2d12;
+      --primary-hover: #9a3412;
+      --accent-bg: #fff7ed;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px 20px;
+    }
+
+    .container { max-width: 1400px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    header h1 { font-size: 1.4rem; font-weight: 700; color: var(--primary); }
+    header p { color: var(--muted); font-size: 0.9rem; margin-top: 3px; }
+
+    .btn-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .btn-link:hover {
+      border-color: var(--primary);
+      background: var(--accent-bg);
+      color: var(--primary);
+    }
+
+    .dropzone {
+      background: var(--surface);
+      border: 2px dashed #cbd5e1;
+      border-radius: var(--radius);
+      padding: 28px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-bottom: 16px;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary);
+      background: var(--accent-bg);
+    }
+
+    .dropzone strong { display: block; font-size: 1rem; margin-bottom: 4px; }
+    .dropzone span { color: var(--muted); font-size: 0.85rem; }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+
+    .status { font-size: 0.86rem; color: var(--muted); }
+    .status .error { color: #dc2626; font-weight: 600; }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 13px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) { background: var(--primary-hover); }
+    button.secondary {
+      background: #f1f5f9;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover:not(:disabled) { background: #e2e8f0; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+    }
+
+    .stat-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .stat-value { font-size: 1.4rem; font-weight: 700; color: var(--primary); margin-top: 2px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      overflow-x: auto;
+    }
+
+    .card h2 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: var(--text);
+    }
+
+    .font-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .chip .count {
+      background: var(--primary);
+      color: #fff;
+      border-radius: 999px;
+      padding: 0 6px;
+      font-size: 0.7rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    .chip.warn {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #991b1b;
+    }
+
+    .chip.info {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #1e40af;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: #f8fafc;
+      font-weight: 600;
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      margin: 2px 4px 2px 0;
+    }
+
+    .badge.cid { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .badge.unicode { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .badge.wingdings { background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; }
+    .badge.legacy { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+
+    .empty { color: var(--muted); font-size: 0.86rem; text-align: center; padding: 18px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Multi-PDF Font Inspector</h1>
+        <p>Drop multiple liturgical PDFs to generate a font, producer, and encoding report table — 100% local in your browser.</p>
+      </div>
+      <a class="btn-link" href="./index.html">← Back to Converter</a>
+    </header>
+
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="fileInput" accept=".pdf,application/pdf" multiple hidden />
+      <strong>Drop Multiple PDF Files Here (or Click to Select)</strong>
+      <span>All processing happens locally using PDF.js — no files are uploaded anywhere.</span>
+    </div>
+
+    <div class="toolbar">
+      <div class="status" id="statusText">Loading PDF.js module...</div>
+      <div class="actions">
+        <button class="secondary" id="clearBtn" disabled>Clear</button>
+        <button class="secondary" id="copyMdBtn" disabled>Copy Markdown</button>
+        <button class="secondary" id="downloadCsvBtn" disabled>Download CSV</button>
+        <button id="downloadJsonBtn" disabled>Download JSON</button>
+      </div>
+    </div>
+
+    <div class="summary-grid">
+      <div class="stat-card">
+        <div class="stat-label">Files Scanned</div>
+        <div class="stat-value" id="statFiles">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Unique Fonts</div>
+        <div class="stat-value" id="statFonts">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Anonymized CIDFont Files</div>
+        <div class="stat-value" id="statCid">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Unicode Malayalam Files</div>
+        <div class="stat-value" id="statUnicode">0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>All Unique Fonts Across Uploaded PDFs</h2>
+      <div class="font-chips" id="allFontsChips">
+        <span class="empty" style="padding: 4px 0; text-align: left;">No files scanned yet.</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Per-File Font Report</h2>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 24%;">File Name</th>
+            <th style="width: 8%;">Pages</th>
+            <th style="width: 18%;">Creator / Producer</th>
+            <th style="width: 14%;">Flags</th>
+            <th style="width: 36%;">Detected Fonts</th>
+          </tr>
+        </thead>
+        <tbody id="reportBody">
+          <tr>
+            <td colspan="5" class="empty">Upload one or more PDF files above to generate the report.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script type="module">
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const statusText = document.getElementById("statusText");
+    const reportBody = document.getElementById("reportBody");
+    const allFontsChips = document.getElementById("allFontsChips");
+
+    const statFiles = document.getElementById("statFiles");
+    const statFonts = document.getElementById("statFonts");
+    const statCid = document.getElementById("statCid");
+    const statUnicode = document.getElementById("statUnicode");
+
+    const clearBtn = document.getElementById("clearBtn");
+    const copyMdBtn = document.getElementById("copyMdBtn");
+    const downloadCsvBtn = document.getElementById("downloadCsvBtn");
+    const downloadJsonBtn = document.getElementById("downloadJsonBtn");
+
+    let pdfjsLib = null;
+    const reports = [];
+
+    function setButtonsEnabled(enabled) {
+      [clearBtn, copyMdBtn, downloadCsvBtn, downloadJsonBtn].forEach((b) => {
+        b.disabled = !enabled;
+      });
+    }
+
+    async function inspectSinglePdf(file) {
+      const buffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({
+        data: buffer,
+        fontExtraProperties: true
+      }).promise;
+
+      let creator = "";
+      let producer = "";
+      try {
+        const meta = await pdf.getMetadata();
+        creator = (meta && meta.info && meta.info.Creator) || "";
+        producer = (meta && meta.info && meta.info.Producer) || "";
+      } catch {
+        // Metadata unavailable
+      }
+
+      const fontSet = new Set();
+      let hasUnicodeMalayalam = false;
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        statusText.textContent = `Scanning "${file.name}" — page ${pageNum} of ${pdf.numPages}...`;
+        const page = await pdf.getPage(pageNum);
+        await page.getOperatorList();
+        const textContent = await page.getTextContent();
+        const styles = textContent.styles || {};
+
+        const uniqueInternal = new Set();
+        for (const item of textContent.items) {
+          if (item.str && /[\u0D00-\u0D7F]/.test(item.str)) {
+            hasUnicodeMalayalam = true;
+          }
+          if (item.fontName) uniqueInternal.add(item.fontName);
+        }
+
+        await Promise.all(
+          Array.from(uniqueInternal).map(
+            (internalName) =>
+              new Promise((resolve) => {
+                const timer = setTimeout(resolve, 250);
+                const finish = (obj) => {
+                  clearTimeout(timer);
+                  const rawName =
+                    obj && (obj.originalName || obj.name || obj.fallbackName);
+                  if (rawName && typeof rawName === "string") {
+                    fontSet.add(rawName.replace(/^[A-Z]{6}\+/, ""));
+                  } else {
+                    const fallback =
+                      (styles[internalName] && styles[internalName].fontFamily) ||
+                      internalName;
+                    if (fallback) fontSet.add(fallback);
+                  }
+                  resolve();
+                };
+                try {
+                  if (page.commonObjs && page.commonObjs.has(internalName)) {
+                    finish(page.commonObjs.get(internalName));
+                  } else if (page.commonObjs) {
+                    page.commonObjs.get(internalName, finish);
+                  } else {
+                    clearTimeout(timer);
+                    resolve();
+                  }
+                } catch {
+                  clearTimeout(timer);
+                  resolve();
+                }
+              })
+          )
+        );
+      }
+
+      const fonts = Array.from(fontSet).sort((a, b) => a.localeCompare(b));
+      const hasCidFont = fonts.some((f) => /^cidfont\+/i.test(f));
+      const hasWingdings = fonts.some((f) => /wingdings/i.test(f));
+      const hasLegacyMal = fonts.some((f) =>
+        /(fml-|mlw-|ml1?-|revathi|karthika|indulekha|ambili|gopika|aathira)/i.test(f)
+      );
+
+      return {
+        fileName: file.name,
+        pages: pdf.numPages,
+        creator,
+        producer,
+        fonts,
+        hasCidFont,
+        hasUnicodeMalayalam,
+        hasWingdings,
+        hasLegacyMal
+      };
+    }
+
+    function renderReport() {
+      const fontCounts = new Map();
+      let cidCount = 0;
+      let unicodeCount = 0;
+
+      for (const r of reports) {
+        if (r.hasCidFont) cidCount++;
+        if (r.hasUnicodeMalayalam) unicodeCount++;
+        for (const f of r.fonts) {
+          fontCounts.set(f, (fontCounts.get(f) || 0) + 1);
+        }
+      }
+
+      statFiles.textContent = String(reports.length);
+      statFonts.textContent = String(fontCounts.size);
+      statCid.textContent = String(cidCount);
+      statUnicode.textContent = String(unicodeCount);
+
+      allFontsChips.innerHTML = "";
+      if (fontCounts.size === 0) {
+        allFontsChips.innerHTML =
+          '<span class="empty" style="padding: 4px 0; text-align: left;">No files scanned yet.</span>';
+      } else {
+        const sorted = Array.from(fontCounts.entries()).sort((a, b) =>
+          a[0].localeCompare(b[0])
+        );
+        for (const [fontName, count] of sorted) {
+          const chip = document.createElement("span");
+          chip.className = "chip";
+          if (/^cidfont\+/i.test(fontName)) chip.classList.add("warn");
+          else if (/(fml-|mlw-|ml1?-|revathi|karthika|indulekha|ambili)/i.test(fontName)) {
+            chip.classList.add("info");
+          }
+          chip.innerHTML = `<span>${escapeHtml(fontName)}</span><span class="count">${count}</span>`;
+          allFontsChips.appendChild(chip);
+        }
+      }
+
+      reportBody.innerHTML = "";
+      if (reports.length === 0) {
+        reportBody.innerHTML =
+          '<tr><td colspan="5" class="empty">Upload one or more PDF files above to generate the report.</td></tr>';
+        setButtonsEnabled(false);
+        return;
+      }
+
+      for (const r of reports) {
+        const tr = document.createElement("tr");
+        const flags = [];
+        if (r.hasCidFont) flags.push('<span class="badge cid">CIDFont (Anonymized)</span>');
+        if (r.hasUnicodeMalayalam) flags.push('<span class="badge unicode">Unicode ML</span>');
+        if (r.hasLegacyMal) flags.push('<span class="badge legacy">Legacy ML</span>');
+        if (r.hasWingdings) flags.push('<span class="badge wingdings">Wingdings</span>');
+
+        const creatorProducer = [
+          r.creator ? `Creator: ${escapeHtml(r.creator)}` : "",
+          r.producer ? `Producer: ${escapeHtml(r.producer)}` : ""
+        ]
+          .filter(Boolean)
+          .join("<br />") || "—";
+
+        const fontChips = r.fonts
+          .map((f) => `<span class="chip" style="margin:2px 4px 2px 0;">${escapeHtml(f)}</span>`)
+          .join("");
+
+        tr.innerHTML = `
+          <td><strong>${escapeHtml(r.fileName)}</strong></td>
+          <td>${r.pages}</td>
+          <td style="font-size:0.8rem; color: var(--muted);">${creatorProducer}</td>
+          <td>${flags.join("") || "—"}</td>
+          <td>${fontChips || "—"}</td>
+        `;
+        reportBody.appendChild(tr);
+      }
+      setButtonsEnabled(true);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function handleFiles(fileList) {
+      if (!pdfjsLib) {
+        statusText.innerHTML =
+          '<span class="error">PDF.js did not load. Serve this folder with "python -m http.server".</span>';
+        return;
+      }
+      const pdfs = Array.from(fileList).filter(
+        (f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")
+      );
+      if (pdfs.length === 0) {
+        statusText.innerHTML = '<span class="error">No valid PDF files selected.</span>';
+        return;
+      }
+
+      for (const file of pdfs) {
+        try {
+          const result = await inspectSinglePdf(file);
+          reports.push(result);
+          renderReport();
+        } catch (err) {
+          console.error(`Failed scanning ${file.name}:`, err);
+          statusText.innerHTML = `<span class="error">Error scanning ${escapeHtml(file.name)}: ${escapeHtml(err.message)}</span>`;
+        }
+      }
+      statusText.textContent = `Done! Scanned ${pdfs.length} file${pdfs.length === 1 ? "" : "s"} (${reports.length} total in report).`;
+    }
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files && e.dataTransfer.files.length) {
+        handleFiles(e.dataTransfer.files);
+      }
+    });
+    fileInput.addEventListener("change", (e) => {
+      if (e.target.files && e.target.files.length) {
+        handleFiles(e.target.files);
+      }
+      fileInput.value = "";
+    });
+
+    clearBtn.addEventListener("click", () => {
+      reports.length = 0;
+      renderReport();
+      statusText.textContent = "Cleared report. Drop PDFs to scan.";
+    });
+
+    copyMdBtn.addEventListener("click", () => {
+      const lines = [
+        "| File | Pages | Creator / Producer | Flags | Fonts |",
+        "| :--- | ---: | :--- | :--- | :--- |"
+      ];
+      for (const r of reports) {
+        const flags = [
+          r.hasCidFont ? "CIDFont" : "",
+          r.hasUnicodeMalayalam ? "Unicode ML" : "",
+          r.hasLegacyMal ? "Legacy ML" : "",
+          r.hasWingdings ? "Wingdings" : ""
+        ]
+          .filter(Boolean)
+          .join(", ");
+        const cp = [r.creator, r.producer].filter(Boolean).join(" / ");
+        lines.push(`| ${r.fileName} | ${r.pages} | ${cp} | ${flags} | ${r.fonts.join(", ")} |`);
+      }
+      navigator.clipboard.writeText(lines.join("\n"));
+      statusText.textContent = "Copied Markdown report table to clipboard!";
+    });
+
+    downloadCsvBtn.addEventListener("click", () => {
+      const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+      const rows = [["File Name", "Pages", "Creator", "Producer", "CIDFont", "Unicode ML", "Legacy ML", "Wingdings", "Fonts"].join(",")];
+      for (const r of reports) {
+        rows.push([
+          q(r.fileName),
+          r.pages,
+          q(r.creator),
+          q(r.producer),
+          r.hasCidFont,
+          r.hasUnicodeMalayalam,
+          r.hasLegacyMal,
+          r.hasWingdings,
+          q(r.fonts.join("; "))
+        ].join(","));
+      }
+      downloadFile(rows.join("\n"), "pdf_font_report.csv", "text/csv;charset=utf-8");
+    });
+
+    downloadJsonBtn.addEventListener("click", () => {
+      downloadFile(JSON.stringify(reports, null, 2), "pdf_font_report.json", "application/json");
+    });
+
+    if (window.location.protocol === "file:") {
+      statusText.innerHTML =
+        '<span class="error">Opened via file:// — run "python -m http.server 8000" to load PDF.js.</span>';
+    } else {
+      try {
+        pdfjsLib = await import("./pdf.mjs");
+        pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdf.worker.mjs";
+        statusText.textContent = "Ready. Drop multiple PDFs to inspect their fonts.";
+      } catch (err) {
+        statusText.innerHTML = `<span class="error">Failed to load ./pdf.mjs (${err.message}).</span>`;
+      }
+    }
+  </script>
+</body>
+</html>
