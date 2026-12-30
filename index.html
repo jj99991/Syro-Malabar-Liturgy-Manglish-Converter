@@ -915,7 +915,12 @@
       const fallbackMap = profile === "taksa" ? MAP_TAKSA : MAP_PANCHANGAM;
       const mapKey = pickExternalMapKey(fontFamily, profile);
       const extMap = externalMaps[mapKey];
-      const ACTIVE_MAP = extMap ? { ...fallbackMap, ...extMap } : fallbackMap;
+      const ACTIVE_MAP = extMap ? { ...fallbackMap, ...extMap } : { ...fallbackMap };
+      // Older ML-Revathi / ML1-Revathi / ML-Indulekha PDFs (e.g. 2017 Homiletic Directory)
+      // map '¿' to chillu 'ർ' instead of 'യ്യ' (FML-/MLW-TTRevathi) or 'ത്ത' (MLB-TTIndulekha).
+      if (/^ml1?-(revathi|indulekha)/i.test(fontFamily || "")) {
+        ACTIVE_MAP["¿"] = "ർ";
+      }
       const LONG_KEYS = Object.keys(ACTIVE_MAP).sort((a, b) => b.length - a.length);
 
       let text = rawText
